@@ -185,6 +185,8 @@
     <string name="mode_link">Bara länken \"Nästa\"</string>
     <string name="mode_url">Bara ändra numret i adressen (+1)</string>
     <string name="setting_limit">Stoppa efter %1$d kapitel</string>
+    <string name="setting_pull_to_refresh">Dra ned för att uppdatera (experimentell)</string>
+    <string name="setting_pull_to_refresh_hint">Kan störa när man scrollar uppåt på vissa sidor</string>
     <string name="setting_remove_overlays">Ta bort flytande reklamrutor (video, popup-notiser)</string>
     <string name="setting_delete_after_read">Ta bort nedladdade kapitel när de har lästs</string>
     <string name="downloads_channel">Nedladdningar</string>

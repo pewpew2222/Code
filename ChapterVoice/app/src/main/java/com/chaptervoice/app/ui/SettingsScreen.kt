@@ -506,6 +506,7 @@ private fun OfflineGroup(settings: AppSettings) {
 private fun BrowserGroup(settings: AppSettings) {
     var adBlock by remember { mutableStateOf(settings.adBlock) }
     var removeOverlays by remember { mutableStateOf(settings.removeOverlays) }
+    var pullToRefresh by remember { mutableStateOf(settings.pullToRefresh) }
     SettingsGroup(stringResource(R.string.group_browser), R.drawable.ic_shield) {
         SwitchRow(
             stringResource(R.string.label_ad_block),
@@ -516,6 +517,15 @@ private fun BrowserGroup(settings: AppSettings) {
         SwitchRow(stringResource(R.string.setting_remove_overlays), checked = removeOverlays, enabled = adBlock) {
             removeOverlays = it
             settings.removeOverlays = it
+        }
+        RowDivider()
+        SwitchRow(
+            stringResource(R.string.setting_pull_to_refresh),
+            stringResource(R.string.setting_pull_to_refresh_hint),
+            checked = pullToRefresh,
+        ) {
+            pullToRefresh = it
+            settings.pullToRefresh = it
         }
     }
 }

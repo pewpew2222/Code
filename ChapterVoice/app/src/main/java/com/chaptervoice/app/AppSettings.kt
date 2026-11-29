@@ -197,6 +197,11 @@ class AppSettings(context: Context) {
     fun ttsVoice(language: String): String = prefs.getString("tts_voice_$language", "") ?: ""
     fun setTtsVoice(language: String, voice: String) = prefs.edit().putString("tts_voice_$language", voice).apply()
 
+    /** Experimental: pull down at the top of a page to reload it. Off by default. */
+    var pullToRefresh: Boolean
+        get() = prefs.getBoolean("pull_to_refresh", false)
+        set(value) = prefs.edit().putBoolean("pull_to_refresh", value).apply()
+
     var removeOverlays: Boolean
         get() = prefs.getBoolean("remove_overlays", true)
         set(value) = prefs.edit().putBoolean("remove_overlays", value).apply()

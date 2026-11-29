@@ -192,6 +192,8 @@ private fun RefreshableWebView(tab: BrowserTab) {
                 (webView.parent as? ViewGroup)?.removeView(webView)
                 container.addView(webView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             }
+            // Experimental and off by default (Settings → Browser).
+            layout.isEnabled = com.chaptervoice.app.AppSettings(layout.context).pullToRefresh
             layout.setColorSchemeColors(accent)
             layout.setProgressBackgroundColorSchemeColor(background)
             // Only pull to refresh at the very top of the page.
