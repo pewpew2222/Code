@@ -68,4 +68,19 @@ class GluedHeadTest {
             strip("", "2:\u00A0Discovered Beautiful Eyes\u00A02: Discovered\u00A0Beautiful Eyes Editor:\u00A0Atlas Studios Hill was only half the size of Garen."),
         )
     }
+
+    @Test fun headingNumberedTwice() {
+        assertEquals(
+            listOf("Similarly, as the strength of the fire giant spirit increased."),
+            strip(
+                "Chapter 218 - 182-each with their own plans",
+                "Chapter 218: Chapter 182-each with their own plans",
+                "Similarly, as the strength of the fire giant spirit increased.",
+            ),
+        )
+        assertEquals(
+            listOf("Story."),
+            strip("Chapter 218 - 182-each with their own plans", "Chapter 218: Chapter 182-each with their own plans Editor: Atlas Studios", "Story."),
+        )
+    }
 }

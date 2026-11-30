@@ -304,7 +304,8 @@ object ContentExtractor {
     private const val SEP = "\\s*[:：.\\-–—|]?\\s*"
 
     /** "Chapter 12 - 3 " or "12: " in front of a chapter's name. */
-    private val NUMBER_PREFIX = Regex("^(?:(?:chapter|chap|ch|episode|ep)\\.?\\s*\\d+$SEP)?(?:\\d+$SEP)?", RegexOption.IGNORE_CASE)
+    private const val NUMBERS = "(?:(?:(?:chapter|chap|ch|episode|ep)\\.?\\s*)?\\d+$SEP)*"
+    private val NUMBER_PREFIX = Regex("^$NUMBERS", RegexOption.IGNORE_CASE)
 
     /** A credit at the start of a line, before the story goes on in the same line. */
     private val CREDIT_LABEL = Regex(
@@ -329,8 +330,15 @@ object ContentExtractor {
     internal fun stripGluedHead(paragraphs: List<String>, title: String): List<String> {
         val name = NUMBER_PREFIX.replace(title.trim(), "").trim().trimEnd(':', '.', '-', '–', '—').trim()
         val result = paragraphs.toMutableList()
+        val titleWords = headingWords(title)
         for (i in 0 until minOf(GLUED_SCAN, result.size)) {
             var line = result[i].replace(SPACES, " ").trim()
+            // The heading on its own line, numbered differently: "Chapter 218: Chapter 182-each
+            // with their own plans" for "Chapter 218 - 182-each with their own plans".
+            if (titleWords.isNotEmpty() && headingWords(line) == titleWords) {
+                result[i] = ""
+                continue
+            }
             var changed = true
             while (changed) {
                 val before = line
@@ -344,8 +352,13 @@ object ContentExtractor {
         return result.filter { it.isNotBlank() }
     }
 
+    /** A heading's words without chapter numbers and labels, for comparing headings. */
+    private fun headingWords(text: String): List<String> =
+        Regex("[\\p{L}]+").findAll(text.lowercase()).map { it.value }
+            .filter { it !in setOf("chapter", "chap", "ch", "episode", "ep") }.toList()
+
     private fun stripName(line: String, name: String): String {
-        val pattern = Regex("^(?:(?:chapter|chap|ch|episode|ep)\\.?\\s*\\d+$SEP)?(?:\\d+$SEP)?" + Regex.escape(name) + "(?![\\p{L}\\p{N}])$SEP", RegexOption.IGNORE_CASE)
+        val pattern = Regex("^$NUMBERS" + Regex.escape(name) + "(?![\\p{L}\\p{N}])$SEP", RegexOption.IGNORE_CASE)
         val match = pattern.find(line) ?: return line
         // A short name ("The Dragon") may also be how the story starts: only with its number.
         if (name.length < 15 && match.value.none(Char::isDigit)) return line
