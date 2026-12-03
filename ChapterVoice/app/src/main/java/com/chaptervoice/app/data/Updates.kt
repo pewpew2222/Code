@@ -50,7 +50,7 @@ object UpdateChecker {
                 val agent = runCatching { WebSettings.getDefaultUserAgent(app) }.getOrDefault("Mozilla/5.0")
                 val fetcher = ChapterFetcher(agent) { CookieManager.getInstance().getCookie(it) }
                 val found = mutableMapOf<String, BookUpdate>()
-                BookStore.get(app).items.value.filter { it.caughtUp }.take(MAX_BOOKS).forEach { book ->
+                BookStore.get(app).items.value.filter { it.caughtUp && !com.chaptervoice.app.core.LocalBookParser.isLocal(it.lastChapterUrl) }.take(MAX_BOOKS).forEach { book ->
                     runCatching { newChapters(fetcher, settings, book) }.getOrNull()?.let { found[book.key] = it }
                 }
                 mutable.value = found

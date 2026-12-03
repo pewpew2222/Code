@@ -40,6 +40,9 @@ import com.chaptervoice.app.core.BookNames
 import com.chaptervoice.app.core.CoverFinder
 import com.chaptervoice.app.core.Chapter
 import com.chaptervoice.app.core.ChapterFetcher
+import com.chaptervoice.app.core.LocalBookException
+import com.chaptervoice.app.core.LocalBookParser
+import com.chaptervoice.app.data.LocalBooks
 import com.chaptervoice.app.core.ChapterParser
 import com.chaptervoice.app.core.TextChunker
 import com.chaptervoice.app.core.TextCleaner
@@ -325,6 +328,11 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     /** Saved (offline) chapters are used first; otherwise the chapter is downloaded. */
     private suspend fun fetch(url: String, referrer: String?): Result<Chapter> =
         withContext(Dispatchers.IO) {
+            if (LocalBookParser.isLocal(url)) {
+                // A book opened from a file: its chapters are already on the phone.
+                return@withContext LocalBooks.chapter(this@ReaderService, url)?.let { Result.success(it) }
+                    ?: Result.failure(LocalBookException(getString(R.string.local_book_missing)))
+            }
             OfflineStore.get(this@ReaderService).get(url)?.let { return@withContext Result.success(it) }
             runCatching { fetcher.fetch(url, settings.nextMode, referrer) }
         }
@@ -364,7 +372,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         updateMetadata(loaded, null)
         prefetchNext(loaded)
         val next = loaded.nextUrl
-        if (next != null && settings.preloadCount > 0) DownloadWorker.preload(this, next, settings.preloadCount)
+        if (next != null && settings.preloadCount > 0 && !LocalBookParser.isLocal(next)) DownloadWorker.preload(this, next, settings.preloadCount)
         resume()
     }
 
@@ -372,12 +380,14 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     private fun updateLibrary(loaded: Chapter) {
         val key = BookKey.of(loaded.url) ?: return
         val books = BookStore.get(this)
-        books.touch(key, BookNames.guess(key, loaded.pageTitle), requestedUrl ?: loaded.url, loaded.title, loaded.coverUrl)
+        val local = LocalBookParser.isLocal(loaded.url)
+        val name = if (local) loaded.pageTitle.ifBlank { key } else BookNames.guess(key, loaded.pageTitle)
+        books.touch(key, name, requestedUrl ?: loaded.url, loaded.title, loaded.coverUrl)
         UpdateChecker.clear(this, key)
         val book = books.get(key) ?: return
         scope.launch {
             var cover = book.coverUrl
-            if (cover == null && !book.coverChecked) {
+            if (cover == null && !book.coverChecked && !local) {
                 // The book's own page (the chapter address without the chapter) nearly always shows the cover.
                 val bookPage = loaded.url.substringBefore("://") + "://" + key
                 cover = withContext(Dispatchers.IO) {
@@ -512,6 +522,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
 
     /** Remember that [last] is the newest chapter, so new ones can be looked for later. */
     private fun markCaughtUp(last: Chapter) {
+        if (LocalBookParser.isLocal(last.url)) return
         BookKey.of(last.url)?.let { BookStore.get(this).markCaughtUp(it) }
     }
 
@@ -555,7 +566,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         val current = chapter ?: return
         val number = NextChapterResolver.chapterNumberIn(current.heading.ifBlank { current.title })
         val target = current.previousUrl
-            ?: number?.takeIf { it > 1 }?.let { NextChapterResolver.urlForChapter(current.url, it - 1, it) }
+            ?: number?.takeIf { it > 1 && !LocalBookParser.isLocal(current.url) }?.let { NextChapterResolver.urlForChapter(current.url, it - 1, it) }
         if (target == null) {
             ReaderState.update { it.copy(message = getString(R.string.message_no_previous)) }
             return
@@ -706,6 +717,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         is HttpStatusException -> getString(R.string.error_http, error.statusCode)
         is java.net.UnknownHostException -> getString(R.string.error_offline)
         is java.net.SocketTimeoutException -> getString(R.string.error_timeout)
+        is LocalBookException -> error.message.orEmpty()
         else -> getString(R.string.error_generic, error.message ?: error.javaClass.simpleName)
     }
 

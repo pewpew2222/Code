@@ -123,6 +123,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
         /** Downloads [count] chapters starting with [url]. Queued after any running download. */
         fun download(context: Context, url: String, count: Int) {
+            if (com.chaptervoice.app.core.LocalBookParser.isLocal(url)) return
             val request = OneTimeWorkRequestBuilder<DownloadWorker>()
                 .setConstraints(constraints)
                 .setInputData(workDataOf(KEY_URL to url, KEY_COUNT to count, KEY_VISIBLE to true))
@@ -132,6 +133,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
         /** Keeps the next [count] chapters saved while reading (quietly, no notification). */
         fun preload(context: Context, nextUrl: String, count: Int) {
+            if (com.chaptervoice.app.core.LocalBookParser.isLocal(nextUrl)) return
             val request = OneTimeWorkRequestBuilder<DownloadWorker>()
                 .setConstraints(constraints)
                 .setInputData(workDataOf(KEY_URL to nextUrl, KEY_COUNT to count, KEY_VISIBLE to false))

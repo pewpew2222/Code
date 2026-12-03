@@ -73,6 +73,7 @@ internal fun LibraryScreen(
     onOpenUrl: (String) -> Unit,
     onSearch: () -> Unit,
     onOpenDownloads: () -> Unit,
+    onOpenFile: () -> Unit = {},
     scrollToTop: Int = 0,
 ) {
     val context = LocalContext.current
@@ -89,6 +90,9 @@ internal fun LibraryScreen(
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.library), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    FilledTonalIconButton(onClick = onOpenFile) {
+                        Icon(painterResource(R.drawable.ic_file_open), contentDescription = stringResource(R.string.local_open_file))
+                    }
                     FilledTonalIconButton(onClick = onSearch) {
                         Icon(Icons.Default.Search, contentDescription = stringResource(R.string.address_hint))
                     }
@@ -101,7 +105,13 @@ internal fun LibraryScreen(
                         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(stringResource(R.string.library_welcome_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text(stringResource(R.string.library_welcome_text), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Button(onClick = onSearch) { Text(stringResource(R.string.library_find_book)) }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = onSearch) { Text(stringResource(R.string.library_find_book)) }
+                                androidx.compose.material3.OutlinedButton(onClick = onOpenFile) {
+                                    Icon(painterResource(R.drawable.ic_file_open), contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Text(stringResource(R.string.local_open_file), Modifier.padding(start = 6.dp))
+                                }
+                            }
                         }
                     }
                 }

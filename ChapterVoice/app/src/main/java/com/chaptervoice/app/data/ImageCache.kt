@@ -36,6 +36,11 @@ object ImageCache {
     suspend fun load(context: Context, url: String, referer: String? = null, maxSize: Int = 600): Bitmap? =
         withContext(Dispatchers.IO) {
             memory.get(url)?.let { return@withContext it }
+            if (url.startsWith("file://")) {
+                // A book's own cover, stored by the app.
+                val local = runCatching { File(url.removePrefix("file://")).readBytes() }.getOrNull()?.let { decode(it, maxSize) }
+                return@withContext local?.also { memory.put(url, it) }
+            }
             val failedAt = synchronized(failed) { failed[url] }
             if (failedAt != null && System.currentTimeMillis() - failedAt < RETRY_AFTER_MS) return@withContext null
             val dir = File(context.cacheDir, "images").apply { mkdirs() }

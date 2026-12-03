@@ -270,4 +270,14 @@
     <string name="search_all_failed">Gick inte att söka på</string>
     <string name="search_all_hint">Tryck på en sajt för att söka direkt på den.</string>
     <string name="message_no_previous">Hittade inget föregående kapitel.</string>
+    <string name="local_open_file">Öppna fil</string>
+    <string name="local_open_file_hint">EPUB eller TXT från telefonen</string>
+    <string name="local_importing">Läser in boken…</string>
+    <string name="local_import_failed">Kunde inte öppna filen: %1$s</string>
+    <string name="local_error_drm">boken är kopieringsskyddad (DRM)</string>
+    <string name="local_error_not_epub">filen är ingen giltig EPUB</string>
+    <string name="local_error_no_text">ingen text hittades</string>
+    <string name="local_error_too_large">filen är för stor</string>
+    <string name="local_book_missing">Bokens fil finns inte längre i appen. Öppna filen igen.</string>
+    <string name="local_chapters">Kapitel</string>
 </resources>

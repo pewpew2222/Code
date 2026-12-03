@@ -22,6 +22,9 @@ class MainActivity : ComponentActivity() {
     /** A URL shared to the app from another app (e.g. a browser). */
     private val incomingUrl = mutableStateOf<String?>(null)
 
+    /** A book file (EPUB, TXT) opened with or shared to the app. */
+    private val incomingFile = mutableStateOf<android.net.Uri?>(null)
+
     /** A chapter to continue, from an app icon shortcut. */
     private val continueUrl = mutableStateOf<String?>(null)
 
@@ -48,6 +51,8 @@ class MainActivity : ComponentActivity() {
                     onIncomingUrlHandled = { incomingUrl.value = null },
                     continueUrl = continueUrl.value,
                     onContinueHandled = { continueUrl.value = null },
+                    incomingFile = incomingFile.value,
+                    onIncomingFileHandled = { incomingFile.value = null },
                 )
             }
         }
@@ -71,6 +76,15 @@ class MainActivity : ComponentActivity() {
     private fun handleIntent(intent: Intent?) {
         if (intent?.action == Shortcuts.ACTION_CONTINUE) {
             continueUrl.value = intent.getStringExtra(Shortcuts.EXTRA_URL)
+            return
+        }
+        val file = when (intent?.action) {
+            Intent.ACTION_VIEW -> intent.data?.takeIf { it.scheme == "content" || it.scheme == "file" }
+            Intent.ACTION_SEND -> @Suppress("DEPRECATION") (intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM))
+            else -> null
+        }
+        if (file != null) {
+            incomingFile.value = file
             return
         }
         val text = when (intent?.action) {

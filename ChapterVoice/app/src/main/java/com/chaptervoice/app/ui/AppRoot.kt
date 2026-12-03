@@ -40,6 +40,15 @@ import com.chaptervoice.app.R
 import com.chaptervoice.app.browser.TabManager
 import com.chaptervoice.app.core.BookKey
 import com.chaptervoice.app.core.BookNames
+import com.chaptervoice.app.core.LocalBookParser
+import com.chaptervoice.app.data.LocalBooks
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.chaptervoice.app.data.BookStore
 import com.chaptervoice.app.data.BookmarkStore
 import com.chaptervoice.app.data.OfflineStore
@@ -58,6 +67,8 @@ fun AppRoot(
     onIncomingUrlHandled: () -> Unit,
     continueUrl: String? = null,
     onContinueHandled: () -> Unit = {},
+    incomingFile: android.net.Uri? = null,
+    onIncomingFileHandled: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val nav = remember { AppNav() }
@@ -81,14 +92,64 @@ fun AppRoot(
 
     /** Opens [url] in the browser: in the current tab when it is empty, otherwise in a new one. */
     fun openInBrowser(url: String) {
+        if (LocalBookParser.isLocal(url)) {
+            ReaderService.send(context, ReaderService.ACTION_PLAY_URL, url)
+            nav.playerOpen = true
+            return
+        }
         val active = tabs.active
         if (active.url.isEmpty()) active.load(url) else tabs.newTab(url)
         nav.section = Section.WEB
     }
 
+    val scope = rememberCoroutineScope()
+    var chapterList by remember { mutableStateOf<com.chaptervoice.app.data.LocalBook?>(null) }
+
+    /** Starts reading [url] in the full-screen player. */
+    fun play(url: String) {
+        nav.readerTabId = -1L
+        ReaderService.send(context, ReaderService.ACTION_PLAY_URL, url)
+        nav.playerOpen = true
+    }
+
+    /** Imports a book file (EPUB, TXT) and starts reading it. */
+    fun openFile(uri: android.net.Uri) {
+        Toast.makeText(context, R.string.local_importing, Toast.LENGTH_SHORT).show()
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { LocalBooks.import(context, uri) } }
+            result.onSuccess { url -> play(url) }.onFailure { error ->
+                val reason = when (error.message) {
+                    "drm" -> context.getString(R.string.local_error_drm)
+                    "not an epub" -> context.getString(R.string.local_error_not_epub)
+                    "no text" -> context.getString(R.string.local_error_no_text)
+                    "too large" -> context.getString(R.string.local_error_too_large)
+                    else -> error.message ?: error.javaClass.simpleName
+                }
+                Toast.makeText(context, context.getString(R.string.local_import_failed, reason), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    LaunchedEffect(incomingFile) {
+        val uri = incomingFile ?: return@LaunchedEffect
+        onIncomingFileHandled()
+        nav.section = Section.LIBRARY
+        openFile(uri)
+    }
+
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) openFile(uri)
+    }
+
     /** Shows the page being read, in the tab that follows the reader. */
     fun goToReadingPage() {
         val url = state.chapterUrl ?: return
+        // A book from a file has no page to show.
+        if (LocalBookParser.isLocal(url)) {
+            // A book from a file has no page to show: list its chapters instead.
+            chapterList = LocalBookParser.parseUrl(url)?.let { (id, _) -> LocalBooks.load(context, id) }
+            return
+        }
         val tab = tabs.find(nav.readerTabId)
         if (tab != null) {
             tabs.select(tab.id)
@@ -167,7 +228,13 @@ fun AppRoot(
                                 ReaderService.send(context, ReaderService.ACTION_PLAY_URL, book.lastChapterUrl)
                                 nav.playerOpen = true
                             },
-                            onRemoveBook = { BookStore.get(context).remove(it.key) },
+                            onRemoveBook = { book ->
+                                BookStore.get(context).remove(book.key)
+                                if (LocalBookParser.isLocal(book.lastChapterUrl)) {
+                                    scope.launch(Dispatchers.IO) { LocalBooks.delete(context, book.key) }
+                                }
+                            },
+                            onOpenFile = { filePicker.launch(arrayOf("application/epub+zip", "text/plain", "application/octet-stream")) },
                             onOpenUrl = { openInBrowser(it) },
                             onSearch = {
                                 if (tabs.active.url.isNotEmpty()) tabs.newTab()
@@ -258,6 +325,17 @@ fun AppRoot(
         }
     }
     BookRulesFor(settings, bookRulesKey, onChanged = { settingsChanged() }, onDismiss = { bookRulesKey = null })
+    chapterList?.let { book ->
+        LocalChapterList(
+            book = book,
+            current = state.chapterUrl?.let { LocalBookParser.parseUrl(it) }?.takeIf { it.first == book.id }?.second,
+            onPick = { index ->
+                chapterList = null
+                play(LocalBookParser.chapterUrl(book.id, index))
+            },
+            onDismiss = { chapterList = null },
+        )
+    }
 }
 
 @Composable

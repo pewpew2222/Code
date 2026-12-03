@@ -196,7 +196,7 @@ internal fun suggestionsFor(
     fun matches(vararg texts: String) = q.isEmpty() || texts.any { it.contains(q, ignoreCase = true) }
     val result = mutableListOf<Suggestion>()
     if (q.isNotEmpty()) result += Suggestion(q, searchUrl(q), SuggestionKind.SEARCH)
-    books.filter { matches(it.name, it.key) }.take(if (q.isEmpty()) 3 else 4)
+    books.filter { matches(it.name, it.key) && !com.chaptervoice.app.core.LocalBookParser.isLocal(it.lastChapterUrl) }.take(if (q.isEmpty()) 3 else 4)
         .forEach { result += Suggestion(it.name, it.lastChapterUrl, SuggestionKind.BOOK) }
     bookmarks.filter { matches(it.title, it.url) }.take(4)
         .forEach { result += Suggestion(it.title, it.url, SuggestionKind.BOOKMARK) }
