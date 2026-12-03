@@ -83,4 +83,36 @@ class GluedHeadTest {
             strip("Chapter 218 - 182-each with their own plans", "Chapter 218: Chapter 182-each with their own plans Editor: Atlas Studios", "Story."),
         )
     }
+
+    @Test fun nameWrittenALittleDifferently() {
+        val title = "Chapter 218 - 182-each with their own plans"
+        // Other numbering, punctuation and case, glued to the story.
+        assertEquals(
+            listOf("Similarly, the fire giant grew."),
+            strip(title, "Chapter 182: Each With Their Own Plans! Similarly, the fire giant grew."),
+        )
+        // In quotes, with a typo and a missing word.
+        assertEquals(
+            listOf("At night, he read."),
+            strip(title, "182 “Each with their own plan” At night, he read."),
+        )
+        assertEquals(
+            listOf("At night, he read."),
+            strip(title, "Ch.182 - each with own plans At night, he read."),
+        )
+        // Name, then credit, then story.
+        assertEquals(
+            listOf("Hill was small."),
+            strip("Chapter 2 - 2 Discovered Beautiful Eyes", "Chapter 2 – Discovered beautiful eyes. Editor: Atlas Studios Hill was small."),
+        )
+    }
+
+    @Test fun storyThatOnlyResemblesTheNameIsKept() {
+        // The words are there, but not at the start.
+        assertEquals(listOf("He said each with their own plans would fail."), strip("Chapter 9 - Each With Their Own Plans", "He said each with their own plans would fail."))
+        // Short name without number.
+        assertEquals(listOf("Dawn came early."), strip("Chapter 3 - Dawn", "Dawn came early."))
+        // Dialogue right after the name keeps its opening quote.
+        assertEquals(listOf("“Hello,” he said."), strip("Chapter 4 - The Meeting", "4 The Meeting “Hello,” he said."))
+    }
 }

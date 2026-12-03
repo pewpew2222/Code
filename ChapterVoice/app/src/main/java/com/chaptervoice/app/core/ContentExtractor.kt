@@ -343,6 +343,7 @@ object ContentExtractor {
             while (changed) {
                 val before = line
                 if (name.length >= 3) line = stripName(line, name)
+                line = stripFuzzyTitle(line, titleWords)
                 line = stripRepeatedHeading(line)
                 line = stripCredit(line)
                 changed = line != before && line.isNotEmpty()
@@ -354,15 +355,85 @@ object ContentExtractor {
 
     /** A heading's words without chapter numbers and labels, for comparing headings. */
     private fun headingWords(text: String): List<String> =
-        Regex("[\\p{L}]+").findAll(text.lowercase()).map { it.value }
-            .filter { it !in setOf("chapter", "chap", "ch", "episode", "ep") }.toList()
+        TOKEN.findAll(text.lowercase()).map { it.value }
+            .filter { it !in LABELS && !it.all(Char::isDigit) }.toList()
+
+    private val TOKEN = Regex("[\\p{L}\\p{N}]+")
+    private val LABELS = setOf("chapter", "chap", "ch", "episode", "ep", "vol", "volume", "book", "part")
+    private val LEADING_PUNCT = Regex("^[\\s:：.,;!?！？\\-–—|)\\]】》>~]+")
+
+    /**
+     * The chapter's name at the start of a line when it is written a little differently
+     * from the heading: other numbers or labels ("Chapter 218: Chapter 182-"), other
+     * punctuation or quotes, a word missing or added, or a small typo. The words must come
+     * in the heading's order from the very start of the line; only numbers and chapter
+     * labels may come before them. Returns the line without it.
+     */
+    internal fun stripFuzzyTitle(line: String, titleWords: List<String>): String {
+        if (titleWords.isEmpty()) return line
+        var ti = 0
+        var matched = 0
+        var misses = 0
+        var sawNumber = false
+        var end = -1
+        for (token in TOKEN.findAll(line)) {
+            if (ti >= titleWords.size) break
+            val word = token.value.lowercase()
+            when {
+                word.all(Char::isDigit) || word in LABELS -> {
+                    // Numbers and labels before the name, or inside it ("182-each").
+                    sawNumber = true
+                    if (ti > 0 || matched == 0) end = token.range.last + 1
+                }
+                similar(word, titleWords[ti]) -> { ti++; matched++; end = token.range.last + 1 }
+                // A word of the heading missing from the line.
+                misses == 0 && ti + 1 < titleWords.size && similar(word, titleWords[ti + 1]) -> {
+                    ti += 2; matched++; misses++; end = token.range.last + 1
+                }
+                // A word of the line missing from the heading ("the", an extra name).
+                misses == 0 && ti > 0 && titleWords.size >= 4 -> misses++
+                else -> break
+            }
+        }
+        val complete = ti >= titleWords.size && matched >= titleWords.size - misses
+        if (!complete || matched == 0 || end < 0) return line
+        // A short name ("The Dragon") may also be how the story starts: only with its number.
+        if (titleWords.size <= 2 && !sawNumber) return line
+        if (matched < 2 && !sawNumber) return line
+        // A closing quote or bracket right after the name belongs to it: "“A Dragon” At night".
+        var rest = line.substring(end)
+        if (rest.isNotEmpty() && rest.first() in "”’\")】]") rest = rest.drop(1)
+        return LEADING_PUNCT.replace(rest, "")
+    }
+
+    /** Equal, or nearly: one letter off in longer words (typos, "colour"/"color"). */
+    private fun similar(a: String, b: String): Boolean {
+        if (a == b) return true
+        val shorter = minOf(a.length, b.length)
+        if (shorter < 4 || kotlin.math.abs(a.length - b.length) > 2) return false
+        val allowed = if (shorter >= 8) 2 else 1
+        return editDistance(a, b) <= allowed
+    }
+
+    private fun editDistance(a: String, b: String): Int {
+        var previous = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            val current = IntArray(b.length + 1)
+            current[0] = i
+            for (j in 1..b.length) {
+                current[j] = minOf(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+            }
+            previous = current
+        }
+        return previous[b.length]
+    }
 
     private fun stripName(line: String, name: String): String {
         val pattern = Regex("^$NUMBERS" + Regex.escape(name) + "(?![\\p{L}\\p{N}])$SEP", RegexOption.IGNORE_CASE)
         val match = pattern.find(line) ?: return line
         // A short name ("The Dragon") may also be how the story starts: only with its number.
         if (name.length < 15 && match.value.none(Char::isDigit)) return line
-        return line.substring(match.range.last + 1).trimStart()
+        return LEADING_PUNCT.replace(line.substring(match.range.last + 1), "")
     }
 
     /** The same heading written twice at the start: "Chapter 5: X Chapter 5: X ...". */
