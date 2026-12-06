@@ -69,8 +69,26 @@ object TextCleaner {
         if (language == "en") result = toPlainLatin(result)
         result = removeCensorDots(result)
         result = removeWatermarks(result)
+        result = splitAbbreviations(result, language)
         return pronunciation.apply(result)
     }
+
+    /** Abbreviations joined by slashes: "HP/MP", "STR / AGI / DEX". */
+    private val SLASHED_ABBREVIATIONS = Regex("(?<![\\p{L}\\p{N}/])[A-Z][A-Z0-9]{0,5}(?:\\s*/\\s*[A-Z][A-Z0-9]{0,5})+(?![\\p{L}\\p{N}/])")
+
+    /**
+     * "HP/MP" is read by voices as "HP per megapixel" (the slash taken as "per", MP as a
+     * unit). Read as a list instead: "HP and MP", "STR, AGI and DEX".
+     */
+    internal fun splitAbbreviations(text: String, language: String? = null): String =
+        SLASHED_ABBREVIATIONS.replace(text) { match ->
+            val parts = match.value.split('/').map { it.trim() }
+            if (language == null || language == "en") {
+                parts.dropLast(1).joinToString(", ") + " and " + parts.last()
+            } else {
+                parts.joinToString(", ")
+            }
+        }
 
     // ---------------------------------------------------------------- pronunciation
 
