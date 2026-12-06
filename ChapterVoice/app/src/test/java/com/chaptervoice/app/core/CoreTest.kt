@@ -462,6 +462,14 @@ class TextCleanerTest {
     }
 
     @Test
+    fun rulesCanMatchInsideWords() {
+        val whole = TextCleaner.Pronunciation(listOf(TextCleaner.Replacement("exp", "experience")), numberRule = false)
+        assertEquals("experience, expect", whole.apply("exp, expect"))
+        val partial = TextCleaner.Pronunciation(listOf(TextCleaner.Replacement("ojisan", "oji-san", partial = true)), numberRule = false)
+        assertEquals("Oji-san and the oji-sans", partial.apply("Ojisan and the Ojisans").replaceFirst("oji-san", "Oji-san"))
+    }
+
+    @Test
     fun readsLevelBeforeNumber() {
         val rules = TextCleaner.Pronunciation(emptyList(), numberRule = false, levelRule = true)
         assertEquals(

@@ -77,12 +77,12 @@ class AppSettings(context: Context) {
             val json = JSONArray(prefs.getString("pronunciation_rules", null) ?: return DEFAULT_RULES)
             (0 until json.length()).map { i ->
                 val o = json.getJSONObject(i)
-                TextCleaner.Replacement(o.getString("from"), o.optString("to"))
+                TextCleaner.Replacement(o.getString("from"), o.optString("to"), o.optBoolean("partial"))
             }
         }.getOrDefault(DEFAULT_RULES)
         set(value) {
             val json = JSONArray()
-            value.forEach { json.put(JSONObject().put("from", it.from).put("to", it.to)) }
+            value.forEach { json.put(ruleJson(it)) }
             prefs.edit().putString("pronunciation_rules", json.toString()).apply()
         }
 
@@ -132,10 +132,13 @@ class AppSettings(context: Context) {
         if (rules.isEmpty()) all.remove(bookKey) else all[bookKey] = rules
         val json = JSONObject()
         all.forEach { (key, list) ->
-            json.put(key, JSONArray().apply { list.forEach { put(JSONObject().put("from", it.from).put("to", it.to)) } })
+            json.put(key, JSONArray().apply { list.forEach { put(ruleJson(it)) } })
         }
         prefs.edit().putString("book_rules", json.toString()).apply()
     }
+
+    private fun ruleJson(rule: TextCleaner.Replacement) =
+        JSONObject().put("from", rule.from).put("to", rule.to).apply { if (rule.partial) put("partial", true) }
 
     /** Books that have their own rules, with the number of rules. */
     fun booksWithRules(): List<Pair<String, Int>> =
@@ -147,7 +150,7 @@ class AppSettings(context: Context) {
             val arr = json.getJSONArray(key)
             (0 until arr.length()).map { i ->
                 val o = arr.getJSONObject(i)
-                TextCleaner.Replacement(o.getString("from"), o.optString("to"))
+                TextCleaner.Replacement(o.getString("from"), o.optString("to"), o.optBoolean("partial"))
             }
         }
     }.getOrDefault(emptyMap())

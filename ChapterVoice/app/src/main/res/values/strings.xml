@@ -280,4 +280,8 @@
     <string name="local_error_too_large">filen är för stor</string>
     <string name="local_book_missing">Bokens fil finns inte längre i appen. Öppna filen igen.</string>
     <string name="local_chapters">Kapitel</string>
+    <string name="rule_partial">Även inuti ord</string>
+    <string name="rule_partial_hint">T.ex. ”exp” ersätts också i ”expect”</string>
+    <string name="rule_whole_word">Hela ord</string>
+    <string name="rule_partial_on">Även inuti ord</string>
 </resources>

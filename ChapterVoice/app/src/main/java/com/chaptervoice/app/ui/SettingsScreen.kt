@@ -1,5 +1,8 @@
 package com.chaptervoice.app.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -444,16 +447,25 @@ internal fun BookRulesDialog(settings: AppSettings, bookKey: String, onChanged: 
 private fun RuleEditor(rules: List<Replacement>, onRulesChange: (List<Replacement>) -> Unit) {
     var from by remember { mutableStateOf("") }
     var to by remember { mutableStateOf("") }
+    var partial by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         rules.forEach { rule ->
             Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(14.dp)) {
-                Row(Modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(rule.from, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Text("→", color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 8.dp))
-                    Text(rule.to, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { onRulesChange(rules - rule) }) {
-                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.delete))
+                Column(Modifier.padding(start = 14.dp, bottom = 6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(rule.from, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text("→", color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 8.dp))
+                        Text(rule.to, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { onRulesChange(rules - rule) }) {
+                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.delete))
+                        }
                     }
+                    // Switching where a rule matches keeps the rule and its place in the list.
+                    FilterChip(
+                        selected = rule.partial,
+                        onClick = { onRulesChange(rules.map { if (it == rule) it.copy(partial = !it.partial) else it }) },
+                        label = { Text(stringResource(if (rule.partial) R.string.rule_partial_on else R.string.rule_whole_word)) },
+                    )
                 }
             }
         }
@@ -467,12 +479,27 @@ private fun RuleEditor(rules: List<Replacement>, onRulesChange: (List<Replacemen
                 label = { Text(stringResource(R.string.pronunciation_to)) }, modifier = Modifier.weight(1f),
             )
         }
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { partial = !partial }.padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(checked = partial, onCheckedChange = { partial = it })
+            Column {
+                Text(stringResource(R.string.rule_partial), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    stringResource(R.string.rule_partial_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         Button(
             onClick = {
-                val newRule = Replacement(from.trim(), to.trim())
+                val newRule = Replacement(from.trim(), to.trim(), partial)
                 onRulesChange(rules.filterNot { it.from.equals(newRule.from, ignoreCase = true) } + newRule)
                 from = ""
                 to = ""
+                partial = false
             },
             enabled = from.isNotBlank(),
             modifier = Modifier.fillMaxWidth(),

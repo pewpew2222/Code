@@ -96,8 +96,11 @@ object TextCleaner {
 
     // ---------------------------------------------------------------- pronunciation
 
-    /** A word to say differently: "exp" -> "experience". Matches whole words, any case. */
-    data class Replacement(val from: String, val to: String)
+    /**
+     * A word to say differently: "exp" -> "experience". Matches whole words, any case;
+     * with [partial], also inside longer words ("exp" in "expect").
+     */
+    data class Replacement(val from: String, val to: String, val partial: Boolean = false)
 
     /**
      * The user's pronunciation rules, plus "No. 1" -> "number 1" (a number after
@@ -110,7 +113,11 @@ object TextCleaner {
     ) {
         private val rules = replacements
             .filter { it.from.isNotBlank() }
-            .map { Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(it.from.trim()) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE) to it.to }
+            .map {
+                val word = Regex.escape(it.from.trim())
+                val pattern = if (it.partial) word else "(?<![\\p{L}\\p{N}])$word(?![\\p{L}\\p{N}])"
+                Regex(pattern, RegexOption.IGNORE_CASE) to it.to
+            }
 
         fun apply(text: String): String {
             var result = if (numberRule) NUMBER_AFTER_NO.replace(text, "number ") else text
