@@ -452,9 +452,10 @@ class TextCleanerTest {
 
     @Test
     fun slashedAbbreviationsAreReadAsAList() {
-        assertEquals("Combat was not simply done with HP and MP.", TextCleaner.clean("Combat was not simply done with HP/MP."))
+        assertEquals("Combat was not simply done with HP and M P.", TextCleaner.clean("Combat was not simply done with HP/MP."))
         assertEquals("Raise STR, AGI and DEX.", TextCleaner.clean("Raise STR / AGI / DEX."))
-        assertEquals("HP, MP", TextCleaner.clean("HP/MP", language = "sv"))
+        assertEquals("HP, M P", TextCleaner.clean("HP/MP", language = "sv"))
+        assertEquals("He had 50 M P left. MPs and AMP stay.", TextCleaner.clean("He had 50 MP left. MPs and AMP stay."))
         // Other slashes are left alone.
         assertEquals("and/or 1/2 km/h", TextCleaner.clean("and/or 1/2 km/h"))
         assertEquals("http://A/B", TextCleaner.clean("http://A/B"))

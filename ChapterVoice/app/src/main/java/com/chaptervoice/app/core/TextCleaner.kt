@@ -70,8 +70,12 @@ object TextCleaner {
         result = removeCensorDots(result)
         result = removeWatermarks(result)
         result = splitAbbreviations(result, language)
+        result = MANA_POINTS.replace(result, "M P")
         return pronunciation.apply(result)
     }
+
+    /** "MP" on its own is read by voices as "megapixel"; spaced letters are read as letters. */
+    private val MANA_POINTS = Regex("(?<![\\p{L}\\p{N}])MP(?![\\p{L}\\p{N}])")
 
     /** Abbreviations joined by slashes: "HP/MP", "STR / AGI / DEX". */
     private val SLASHED_ABBREVIATIONS = Regex("(?<![\\p{L}\\p{N}/])[A-Z][A-Z0-9]{0,5}(?:\\s*/\\s*[A-Z][A-Z0-9]{0,5})+(?![\\p{L}\\p{N}/])")
