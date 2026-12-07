@@ -85,4 +85,17 @@ class AuthorNotesTest {
         val ending = listOf("He looked at the translator and sighed.", "Then he left.")
         assertEquals(story + ending, AuthorNotes.strip(story + ending))
     }
+
+    @Test
+    fun otherSeparatorsAndOneOnTheNotesFirstLine() {
+        val note = listOf("No, the project isn't continuing.", "This was the advanced chapter for the Ko-fi subscribers.")
+        for (mark in listOf("＜", "〈", "《", "<<<", "* * *".replace(" ", ""))) {
+            assertEquals(mark, story, AuthorNotes.strip(story + mark + note))
+        }
+        val joined = listOf("< No, the project isn't continuing.", "This was the advanced chapter for the Ko-fi subscribers.")
+        assertEquals(story, AuthorNotes.strip(story + joined))
+        // A game window at the end is story, not a separator.
+        val window = listOf("<Quest: Support the project. Reward: 50 gold.>", "He accepted.")
+        assertEquals(story + window, AuthorNotes.strip(story + window))
+    }
 }

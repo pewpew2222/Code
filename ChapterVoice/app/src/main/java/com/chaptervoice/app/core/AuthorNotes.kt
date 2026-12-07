@@ -50,7 +50,15 @@ object AuthorNotes {
     private fun storyGoesOn(paragraph: String) = SCENE_BREAK.matches(paragraph) || DIALOGUE.containsMatchIn(paragraph)
 
     /** A line that only separates parts: "***", "---", "<", "~~~". */
-    private val SEPARATOR = Regex("^\\s*[<>*~=#◇◆○●•·_\\-–—]+\\s*$")
+    private val SEPARATOR = Regex("^\\s*[<>＜＞〈〉《》⟨⟩*~=#◇◆○●•·_\\-–—]+\\s*$")
+
+    /**
+     * A separator the site put in front of the note's first line instead of on a line of
+     * its own: "< No, the project isn't continuing." An angle bracket followed by a
+     * space (not "<Quest: ...>", which is a game window), or a row of three or more
+     * stars, dashes and the like.
+     */
+    private val LEADING_SEPARATOR = Regex("^\\s*(?:[<＜〈《⟨](?![^>＞〉》⟩]*[>＞〉》⟩])|[*~=#◇◆○●•·_\\-–—]{3,})\\s+(\\S.*)$")
 
     /** Words that only a note about the translation or the site uses. */
     private val META = Regex(
@@ -100,8 +108,10 @@ object AuthorNotes {
      */
     private fun dropTrailingNote(paragraphs: List<String>): List<String> {
         val from = (paragraphs.size - 1 downTo maxOf(paragraphs.size - 1 - MAX_NOTE_PARAGRAPHS, paragraphs.size / 2))
-            .firstOrNull { SEPARATOR.matches(paragraphs[it]) } ?: return dropUnmarkedNote(paragraphs)
-        val note = paragraphs.drop(from + 1)
+            .firstOrNull { SEPARATOR.matches(paragraphs[it]) || LEADING_SEPARATOR.matches(paragraphs[it]) }
+            ?: return dropUnmarkedNote(paragraphs)
+        val leading = LEADING_SEPARATOR.find(paragraphs[from])?.groupValues?.get(1)
+        val note = listOfNotNull(leading) + paragraphs.drop(from + 1)
         if (note.isEmpty() || note.any { DIALOGUE.containsMatchIn(it) } || !META.containsMatchIn(note.joinToString(" "))) return paragraphs
         return paragraphs.take(from)
     }
