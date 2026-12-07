@@ -69,9 +69,43 @@ object TextCleaner {
         if (language == "en") result = toPlainLatin(result)
         result = removeCensorDots(result)
         result = removeWatermarks(result)
+        result = tightenQuotes(result)
         result = splitAbbreviations(result, language)
         result = MANA_POINTS.replace(result, "M P")
         return pronunciation.apply(result)
+    }
+
+    /**
+     * Quotation marks with a stray space on the inner side: '" Have you been…' and
+     * 'the slightest bit "'. Voices read such a lone mark aloud ("quote Have you…").
+     * Straight marks alternate open/close, so this is only done when they pair up.
+     */
+    internal fun tightenQuotes(text: String): String {
+        var result = text.replace(Regex("“\\s+"), "“").replace(Regex("\\s+”"), "”")
+        // A mark at the start of a paragraph always opens (also a quote going on over paragraphs).
+        result = result.replace(Regex("^(\\s*\")\\s+"), "$1")
+        if (result.count { it == '"' } % 2 != 0) return result
+        val out = StringBuilder()
+        var open = true
+        var i = 0
+        while (i < result.length) {
+            val c = result[i]
+            if (c == '"') {
+                if (open) {
+                    out.append(c)
+                    while (i + 1 < result.length && result[i + 1].isWhitespace()) i++
+                } else {
+                    while (out.isNotEmpty() && out.last().isWhitespace()) out.setLength(out.length - 1)
+                    out.append(c)
+                }
+                open = !open
+            } else {
+                out.append(c)
+            }
+            i++
+        }
+        result = out.toString()
+        return result
     }
 
     /** "MP" on its own is read by voices as "megapixel"; spaced letters are read as letters. */

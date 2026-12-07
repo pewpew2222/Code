@@ -451,6 +451,15 @@ class TextCleanerTest {
     }
 
     @Test
+    fun straySpacesInsideQuotationMarksAreRemoved() {
+        assertEquals("\"Have you been summoning spirits nonstop since then?\"", TextCleaner.clean("\" Have you been summoning spirits nonstop since then?\""))
+        assertEquals("\"Yeah,\" he said, \"a bit.\"", TextCleaner.clean("\" Yeah, \" he said, \"a bit. \""))
+        assertEquals("“Yes,” she said.", TextCleaner.clean("“ Yes, ” she said."))
+        // Unpaired: only a mark at the start of the paragraph is clearly an opening one.
+        assertEquals("\"Hello there, and so on", TextCleaner.clean("\" Hello there, and so on"))
+    }
+
+    @Test
     fun slashedAbbreviationsAreReadAsAList() {
         assertEquals("Combat was not simply done with HP and M P.", TextCleaner.clean("Combat was not simply done with HP/MP."))
         assertEquals("Raise STR, AGI and DEX.", TextCleaner.clean("Raise STR / AGI / DEX."))
