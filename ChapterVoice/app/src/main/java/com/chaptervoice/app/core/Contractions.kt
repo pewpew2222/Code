@@ -97,6 +97,38 @@ object Contractions {
         if (word.first().isUpperCase() && !fixed.startsWith("I'")) fixed.replaceFirstChar { it.uppercase() } else fixed
     }
 
+    // ---------------------------------------------------------------- possessives
+
+    private val CAPITALIZED = Regex("(?<![\\p{L}'’])\\p{Lu}[\\p{L}-]*(?![\\p{L}'’])")
+
+    /** "Darias mouth": a capitalized word ending in "s", then a lower-case word. */
+    private val NAME_S_WORD = Regex("(?<![\\p{L}'’])(\\p{Lu}[\\p{L}-]+)s(?= +(\\p{Ll}+))")
+
+    /** Words after "Xs" that show it is not a possessive: "the Darias were", "Thomas and". */
+    private val NOT_OWNED = setOf(
+        "and", "or", "but", "nor", "were", "are", "was", "is", "had", "have", "has", "will", "would", "could", "should",
+        "can", "did", "do", "does", "to", "of", "in", "on", "at", "by", "for", "with", "from", "into", "onto", "who",
+        "which", "that", "as", "than", "said", "asked", "replied", "too", "also", "then", "so", "if", "when", "while",
+    )
+
+    /**
+     * "Darias mouth" -> "Daria's mouth", where "Daria" is a name in the chapter (written
+     * as is, with a capital, elsewhere). Names that end in "s"
+     * themselves ("Marcus", "James") have no such shorter name and stay.
+     */
+    fun fixMissingPossessives(paragraphs: List<String>): List<String> {
+        val counts = HashMap<String, Int>()
+        paragraphs.forEach { p -> CAPITALIZED.findAll(p).forEach { counts.merge(it.value, 1, Int::plus) } }
+        return paragraphs.map { p ->
+            NAME_S_WORD.replace(p) { m ->
+                val name = m.groupValues[1]
+                val next = m.groupValues[2]
+                val known = (counts[name] ?: 0) >= 2
+                if (known && next !in NOT_OWNED && !next.endsWith("ly")) "$name's" else m.value
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- saying them in full
 
     private val IRREGULAR_PARTICIPLES = setOf(

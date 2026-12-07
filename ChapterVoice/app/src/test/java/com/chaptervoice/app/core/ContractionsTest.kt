@@ -81,4 +81,20 @@ class ContractionsTest {
     fun singleQuoteDialogueIsLeftAlone() {
         assertEquals(listOf("'I'd go,' he said. It'd rain."), narration("'I'd go,' he said. It'd rain."))
     }
+
+    @Test
+    fun missingPossessiveApostrophes() {
+        val chapter = listOf(
+            "Daria looked at him. He nodded to Daria and sat down.",
+            "Darias mouth hardened into a line at those words.",
+            "Marcus drew his sword. Marcus sword gleamed.",
+            "The Darias were a famous family. Darias and Bjorn left. Darias quickly ran.",
+            "Bjorn smiled.",
+        )
+        val out = Contractions.fixMissingPossessives(chapter)
+        assertEquals("Daria's mouth hardened into a line at those words.", out[1])
+        // "Marcus" is a name of its own; "Darias were/and/quickly" are no possessives.
+        assertEquals(chapter.drop(2), out.drop(2))
+        assertEquals(chapter[0], out[0])
+    }
 }

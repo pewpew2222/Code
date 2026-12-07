@@ -656,7 +656,9 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         val english = loaded.language == null || loaded.language.startsWith("en")
         if (settings.rulesActive(bookKey) && settings.skipNotes) raw = AuthorNotes.strip(raw)
         if (settings.rulesActive(bookKey) && english) {
-            if (settings.apostropheRule) raw = raw.map { Contractions.fixMissingApostrophes(it) }
+            if (settings.apostropheRule) {
+                raw = Contractions.fixMissingPossessives(raw.map { Contractions.fixMissingApostrophes(it) })
+            }
             // Tense before expanding: apostrophes must be in place for "dont" -> "didn't", and the
             // "he'd been" / "didn't" this writes is then spelled out with the rest of the narration.
             if (settings.fixTense) {
