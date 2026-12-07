@@ -70,6 +70,11 @@ class OddTextEval {
         fixCase("The monster roars and charges at them.", "The monster roared and charged at them."),
         fixCase("He grits his teeth and endures.", "He gritted his teeth and endured."),
         fixCase("She sighs. He shrugs. They leave.", "She sighed. He shrugged. They left."),
+        fixCase("He sits cross-legged and cultivates.", "He sat cross-legged and cultivated."),
+        fixCase("Lee Han-soo meditates and refines his qi.", "Lee Han-soo meditated and refined his qi."),
+        fixCase("Seo-yeon channels her mana and teleports behind him.", "Seo-yeon channeled her mana and teleported behind him."),
+        fixCase("The beast evolves.", "The beast evolved."),
+        fixCase("Kim Jin parries the blow and deflects the next one.", "Kim Jin parried the blow and deflected the next one."),
         // ---- must stay as written
         keep("(TL note: Oppa means older brother.)"),
         keep("Name: Kim Jin | Level: 5 | Class: Barbarian"),

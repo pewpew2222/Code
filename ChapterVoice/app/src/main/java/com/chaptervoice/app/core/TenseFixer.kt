@@ -1305,6 +1305,9 @@ object TenseFixer {
         execute stabilize nourish imprint engrave inscribe conjure chant invoke manifest materialize dissolve
         disintegrate reappear surface wobble quake retch gag jeer taunt ridicule rebuke reprimand instruct recount
         resume halt wheeze sputter sulk huff puff tire
+        meditate evolve loot channel temper forge consolidate enlighten transcend reincarnate transmigrate regress
+        inherit exterminate annihilate obliterate decapitate parry deflect ambush teleport emanate detonate resonate
+        grovel humiliate chide flatter upgrade enhance craft brew enchant smelt tame mutate regenerate revive resurrect
         """,
     )
 
