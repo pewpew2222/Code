@@ -292,4 +292,6 @@
     <string name="setting_fix_tense_hint">She smiles → She smiled när kapitlet berättas i dåtid (engelska). Repliker, tankar och [systemtext] läses som de står.</string>
     <string name="setting_uncensor">Läs censurerade svordomar fullt ut</string>
     <string name="setting_uncensor_hint">f*** → fuck, sh*t → shit, Motherf— → Motherfucker</string>
+    <string name="setting_skip_notes">Hoppa över noter från redaktör och översättare</string>
+    <string name="setting_skip_notes_hint">Editor\'s Notes, A/N, (T/N: …) och tack till sponsorer läses inte upp</string>
 </resources>

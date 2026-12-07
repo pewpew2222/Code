@@ -1,0 +1,63 @@
+package com.chaptervoice.app.core
+
+/**
+ * Notes from the translator, editor or author that sites put into chapters: "Editor's
+ * Notes:" sections, "A/N: ..." paragraphs, "(T/N: ...)" asides and "Thanks to X for
+ * commissioning the chapter!". They are left out when reading aloud.
+ */
+object AuthorNotes {
+
+    private const val WHO = "(?:editor|translator|author|proofreader|tl|t/l|tn|t/n|an|a/n|ed|pr)"
+
+    /** "Editor's Notes:", "Translator's note", "TL Notes:", "Notes:" on a line of its own. */
+    private val HEADER = Regex(
+        "^\\s*[\\[(]?\\s*(?:$WHO(?:'s|s'|s)?\\s*notes?|notes?)\\s*[:：]?\\s*[\\])]?\\s*[:：]?\\s*$",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** A paragraph that is a note: "A/N: Thanks for reading", "Translator's note - ...", "TL: ...". */
+    private val NOTE_PARAGRAPH = Regex(
+        "^\\s*[\\[(]?\\s*(?:(?:editor|translator|author|proofreader)(?:'s|s'|s)?\\s*notes?|tl\\s*notes?|a/n|t/n|e/n)\\s*[:：\\-–—]\\s*\\S",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Short codes only in capitals and with a colon, so "An arrow—" or "Ed: ..." in a story stay. */
+    private val CODE_PARAGRAPH = Regex("^\\s*[\\[(]?\\s*(?:AN|TN|TL|ED|PR|EN)\\s*[:：]\\s*\\S")
+
+    /** Thanks to sponsors and calls to support the site. */
+    private val THANKS = Regex(
+        "^\\s*(?:(?:special\\s+)?thanks?(?: you)?(?: so much)? to .{1,60}? for (?:commission|sponsor|support|donat|the (?:ko-?fi|coffee|donation)|reading)|" +
+            "thanks? (?:you )?(?:so much )?for (?:reading|your support|the support)|" +
+            "(?:this )?chapter (?:was |is )?(?:sponsored|commissioned) by|commissioned by|sponsored by|" +
+            "(?:please )?(?:support|join) (?:us|me|our|the) (?:on|at|in) (?:patreon|ko-?fi|discord)|" +
+            "check out (?:my|our) (?:patreon|ko-?fi|discord))",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Asides inside a paragraph: "(T/N: Oppa means older brother)", "[TL note: ...]". */
+    private val ASIDE = Regex(
+        "\\s*[(\\[]\\s*(?:t/n|tn|tl|t/l|tl note|translator'?s? note|a/n|author'?s? note|editor'?s? note|e/n|p/n)\\s*[:：\\-–—][^)\\]]*[)\\]]",
+        RegexOption.IGNORE_CASE,
+    )
+
+    fun strip(paragraphs: List<String>): List<String> {
+        val result = mutableListOf<String>()
+        var i = 0
+        while (i < paragraphs.size) {
+            val p = paragraphs[i]
+            when {
+                HEADER.matches(p) -> {
+                    // A notes section at the end runs to the end of the chapter; one near the
+                    // start is only the paragraph after it.
+                    i = if (i >= paragraphs.size / 2) paragraphs.size else i + 2
+                    continue
+                }
+                NOTE_PARAGRAPH.containsMatchIn(p) || CODE_PARAGRAPH.containsMatchIn(p) -> Unit
+                p.length < 300 && THANKS.containsMatchIn(p) -> Unit
+                else -> ASIDE.replace(p, "").takeIf { it.isNotBlank() }?.let { result += it }
+            }
+            i++
+        }
+        return result
+    }
+}

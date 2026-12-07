@@ -361,6 +361,7 @@ private fun TextRulesGroup(settings: AppSettings, onChanged: () -> Unit) {
     var levelRule by remember { mutableStateOf(settings.levelRule) }
     var apostropheRule by remember { mutableStateOf(settings.apostropheRule) }
     var uncensorRule by remember { mutableStateOf(settings.uncensorRule) }
+    var skipNotes by remember { mutableStateOf(settings.skipNotes) }
     var expandContractions by remember { mutableStateOf(settings.expandContractions) }
     var fixTense by remember { mutableStateOf(settings.fixTense) }
     var books by remember { mutableStateOf(settings.booksWithRules()) }
@@ -388,6 +389,12 @@ private fun TextRulesGroup(settings: AppSettings, onChanged: () -> Unit) {
         SwitchRow(stringResource(R.string.setting_level_rule), checked = levelRule) {
             levelRule = it
             settings.levelRule = it
+            onChanged()
+        }
+        RowDivider()
+        SwitchRow(stringResource(R.string.setting_skip_notes), stringResource(R.string.setting_skip_notes_hint), checked = skipNotes) {
+            skipNotes = it
+            settings.skipNotes = it
             onChanged()
         }
         RowDivider()

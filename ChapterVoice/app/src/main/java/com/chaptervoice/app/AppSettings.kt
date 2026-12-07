@@ -111,6 +111,11 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean("uncensor_rule", true)
         set(value) = prefs.edit().putBoolean("uncensor_rule", value).apply()
 
+    /** Leave out editor's, translator's and author's notes and sponsor thanks. */
+    var skipNotes: Boolean
+        get() = prefs.getBoolean("skip_notes", true)
+        set(value) = prefs.edit().putBoolean("skip_notes", value).apply()
+
     /** Read "LV.5" as "level 5". */
     var levelRule: Boolean
         get() = prefs.getBoolean("level_rule", true)

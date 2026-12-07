@@ -40,6 +40,7 @@ import com.chaptervoice.app.core.BookNames
 import com.chaptervoice.app.core.CoverFinder
 import com.chaptervoice.app.core.Chapter
 import com.chaptervoice.app.core.ChapterFetcher
+import com.chaptervoice.app.core.AuthorNotes
 import com.chaptervoice.app.core.Contractions
 import com.chaptervoice.app.core.LocalBookException
 import com.chaptervoice.app.core.LocalBookParser
@@ -653,6 +654,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
             addAll(loaded.paragraphs)
         }
         val english = loaded.language == null || loaded.language.startsWith("en")
+        if (settings.rulesActive(bookKey) && settings.skipNotes) raw = AuthorNotes.strip(raw)
         if (settings.rulesActive(bookKey) && english) {
             if (settings.apostropheRule) raw = raw.map { Contractions.fixMissingApostrophes(it) }
             // Tense before expanding: apostrophes must be in place for "dont" -> "didn't", and the
