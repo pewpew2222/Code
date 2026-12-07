@@ -1665,6 +1665,9 @@ object TenseFixer {
         "the saying goes", "as they say", "as follows", "goes without saying", "so to speak", "that is to say",
         "who knows", "heaven knows", "god knows", "lord knows", "as it were", "come what may", "be that as it may",
         "needless to say", "it is said", "it is rumored", "it is rumoured", "it is believed", "it is known",
+        // The narrator's own comments: "Doesn't matter which game it is, ... is common sense."
+        "doesn't matter", "does not matter", "doesnt matter", "don't care", "common sense", "goes to show",
+        "no matter which", "no matter what game",
     )
 
     /** Notes from the author or translator, chapter headings. */

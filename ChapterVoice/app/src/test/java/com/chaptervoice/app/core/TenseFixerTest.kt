@@ -683,4 +683,15 @@ class TenseFixerTest {
         // Narration of what the narrator saw is still put in the past.
         assertEquals("I saw a goblin behind the counter.", out[5])
     }
+
+    @Test
+    fun theNarratorsCommentsStayInThePresent() {
+        val chapter = listOf(
+            "Bjorn swung his mace and struck Elisa in the head, thud!",
+            "The healer fell. The others looked at him and froze. He grinned and raised his mace again.",
+            "Doesn't matter which game it is, crushing the enemy healer's skull first is common sense.",
+            "He walked forward. The enemies stepped back. Nobody dared to move.",
+        )
+        assertEquals(chapter[2], TenseFixer.fix(chapter)[2])
+    }
 }

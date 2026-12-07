@@ -56,4 +56,18 @@ class AuthorNotesTest {
         val dialogue = listOf("TL Notes:", "Oppa means older brother.", "\"Wait,\" she said.", "He waited.")
         assertEquals(story + listOf("\"Wait,\" she said.", "He waited."), AuthorNotes.strip(story + dialogue))
     }
+
+    @Test
+    fun aNoteAfterTheLastSeparatorGoes() {
+        val note = listOf(
+            "<",
+            "No, the project isn't continuing.",
+            "This was the advanced chapter for the Ko-fi subscribers. As someone emailed asking about it, here it is.",
+            "Sorry if some of you got your hopes up.",
+        )
+        assertEquals(story, AuthorNotes.strip(story + note))
+        // A scene break before more story stays.
+        val scene = listOf("***", "The next morning, they left the city.", "\"Let's go,\" he said.")
+        assertEquals(story + scene, AuthorNotes.strip(story + scene))
+    }
 }

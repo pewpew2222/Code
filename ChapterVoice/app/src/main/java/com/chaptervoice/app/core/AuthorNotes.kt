@@ -49,6 +49,29 @@ object AuthorNotes {
     /** After a note, the story is clearly back: a scene break or a line of dialogue. */
     private fun storyGoesOn(paragraph: String) = SCENE_BREAK.matches(paragraph) || DIALOGUE.containsMatchIn(paragraph)
 
+    /** A line that only separates parts: "***", "---", "<", "~~~". */
+    private val SEPARATOR = Regex("^\\s*[<>*~=#◇◆○●•·_\\-–—]+\\s*$")
+
+    /** Words that only a note about the translation or the site uses. */
+    private val META = Regex(
+        "ko-?fi|patreon|discord|subscriber|advanced? chapters?|the project|this project|translat|\\braws?\\b|\\bmtl\\b|" +
+            "hiatus|release schedule|releases?\\b|bonus chapter|donat|support (?:me|us)|chapters? (?:a|per) (?:day|week)",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /**
+     * A note after the last separator of the chapter: "<" or "***", then a few short
+     * paragraphs about the translation ("This was the advanced chapter for the Ko-fi
+     * subscribers."). Taken out with its separator.
+     */
+    private fun dropTrailingNote(paragraphs: List<String>): List<String> {
+        val from = (paragraphs.size - 1 downTo maxOf(paragraphs.size - 1 - MAX_NOTE_PARAGRAPHS, paragraphs.size / 2))
+            .firstOrNull { SEPARATOR.matches(paragraphs[it]) } ?: return paragraphs
+        val note = paragraphs.drop(from + 1)
+        if (note.isEmpty() || note.any { DIALOGUE.containsMatchIn(it) } || !META.containsMatchIn(note.joinToString(" "))) return paragraphs
+        return paragraphs.take(from)
+    }
+
     fun strip(paragraphs: List<String>): List<String> {
         val result = mutableListOf<String>()
         var i = 0
@@ -75,6 +98,6 @@ object AuthorNotes {
             }
             i++
         }
-        return result
+        return dropTrailingNote(result)
     }
 }
