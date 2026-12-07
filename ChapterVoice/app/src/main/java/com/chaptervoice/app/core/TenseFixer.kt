@@ -80,7 +80,7 @@ object TenseFixer {
             tokens.lastOrNull()?.text == "!" && words.firstOrNull() in DEMONSTRATIVES || run {
             val joined = " " + words.joinToString(" ") + " "
             THOUGHT_PHRASES.any { joined.contains(" $it ") } || SET_PHRASES.any { joined.contains(" $it ") }
-        }
+        } || isReaction(words)
         val anchors = mutableListOf<Anchor>()
         val edits = mutableListOf<Edit>()
     }
@@ -1642,6 +1642,22 @@ object TenseFixer {
         "in her heart", "in their hearts", "in my heart", "in his mind", "in her mind", "in their minds", "in my mind",
         "inwardly", "mentally", "internally", "inner voice", "his heart said", "her heart said", "told himself",
         "told herself", "told themselves", "told myself", "reminded himself", "reminded herself",
+    )
+
+    /**
+     * A short reaction of the narrator, said in the present even in a past-tense story:
+     * "I see.", "Ah, I get it now.", "I guess so." ("I saw." would change its meaning.)
+     */
+    private fun isReaction(words: List<String>): Boolean {
+        val rest = words.dropWhile { it in REACTION_LEAD }.joinToString(" ")
+        return REACTION.matches(rest)
+    }
+
+    private val REACTION_LEAD = wordSet("ah aah oh ohh hmm hm um uh well right okay ok yes yeah no so huh")
+
+    private val REACTION = Regex(
+        "i (?:see|get it|get that|understand|know|guess|suppose|agree|wonder|bet|mean|think so|hope so|believe so|doubt it|admit it)" +
+            "(?: now| so| then| that| it| though| already)?",
     )
 
     /** Fixed phrases in the present: "as the saying goes", "who knows". */

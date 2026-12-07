@@ -21,7 +21,9 @@ object Contractions {
         "theyve" to "they've", "weve" to "we've", "youll" to "you'll", "theyll" to "they'll", "itll" to "it'll",
         "thatll" to "that'll", "youd" to "you'd", "theyd" to "they'd", "itd" to "it'd", "thatd" to "that'd",
         "hed" to "he'd", "whod" to "who'd", "hes" to "he's", "shes" to "she's", "thats" to "that's",
-        "whats" to "what's", "theres" to "there's", "wheres" to "where's", "whos" to "who's",
+        "whats" to "what's", "whatre" to "what're", "whatll" to "what'll", "howre" to "how're",
+        "whove" to "who've", "wholl" to "who'll", "couldve" to "could've", "wouldve" to "would've",
+        "shouldve" to "should've", "mustve" to "must've", "mightve" to "might've", "theres" to "there's", "wheres" to "where's", "whos" to "who's",
     )
 
     /** Common verbs in their base form: "Ill go", "I wont tell", "I cant see". */

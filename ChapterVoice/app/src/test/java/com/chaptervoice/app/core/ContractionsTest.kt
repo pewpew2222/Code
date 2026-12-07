@@ -14,6 +14,7 @@ class ContractionsTest {
         assertEquals("it'd be fine, I'm sure", fix("itd be fine, Im sure"))
         assertEquals("I won't tell. You can't see.", fix("I wont tell. You cant see."))
         assertEquals("I'd rather stay.", fix("Id rather stay."))
+        assertEquals("\"What're you talking about? You should've known.\"", fix("\"Whatre you talking about? You shouldve known.\""))
     }
 
     @Test

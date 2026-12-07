@@ -665,4 +665,22 @@ class TenseFixerTest {
         keep("The village elders were wise."),
         )
     }
+
+    @Test
+    fun theNarratorsReactionsStayInThePresent() {
+        val chapter = listOf(
+            "I walked into the guild hall and looked around. I found Erwen at the counter.",
+            "She waved at me. I sat down next to her and ordered a drink. The bartender brought it quickly.",
+            "\"What're you talking about? We need ten more surveys.\"",
+            "I see.",
+            "Ah, I get it now. Hmm, I guess so.",
+            "I see a goblin behind the counter.",
+            "I nodded and left the hall. I walked back to the inn and slept.",
+        )
+        val out = TenseFixer.fix(chapter)
+        assertEquals("I see.", out[3])
+        assertEquals("Ah, I get it now. Hmm, I guess so.", out[4])
+        // Narration of what the narrator saw is still put in the past.
+        assertEquals("I saw a goblin behind the counter.", out[5])
+    }
 }

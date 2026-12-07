@@ -94,6 +94,9 @@ class OddTextEval {
         keep("***"),
         keep("Status: Poisoned. HP decreases by 1 per second."),
         keep("He knew that fire burns."),
+        keep("I see."),
+        keep("Ah, I see now."),
+        keep("Hmm, I guess so."),
     )
 
     @Test
