@@ -60,6 +60,15 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
+        <!-- Headphone play button while the reader is stopped: read on where it stopped. -->
+        <receiver
+            android:name=".service.MediaButtons"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+
         <!-- Chapter downloads run in WorkManager's foreground service. -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"

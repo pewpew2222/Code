@@ -78,6 +78,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         const val ACTION_PLAY_URL = "com.chaptervoice.PLAY_URL"
         const val ACTION_PLAY_PENDING_PAGE = "com.chaptervoice.PLAY_PENDING_PAGE"
         const val ACTION_TOGGLE = "com.chaptervoice.TOGGLE"
+        const val ACTION_RESUME_LAST = "com.chaptervoice.RESUME_LAST"
         const val ACTION_NEXT_PARAGRAPH = "com.chaptervoice.NEXT_PARAGRAPH"
         const val ACTION_PREV_PARAGRAPH = "com.chaptervoice.PREV_PARAGRAPH"
         const val ACTION_NEXT_CHAPTER = "com.chaptervoice.NEXT_CHAPTER"
@@ -166,7 +167,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         createChannel()
         mediaSession = MediaSessionCompat(this, "ChapterVoice").apply {
             setCallback(object : MediaSessionCompat.Callback() {
-                override fun onPlay() = resume()
+                override fun onPlay() = if (chapter == null && loadJob?.isActive != true) resumeLast() else resume()
                 override fun onPause() = pause()
                 override fun onStop() = stopReading()
                 override fun onSkipToNext() = nextChapter()
@@ -174,6 +175,14 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
                 override fun onFastForward() = skipParagraph(1)
                 override fun onRewind() = skipParagraph(-1)
             })
+            // Media buttons after the reader stopped reach MediaButtons, which starts it again.
+            setMediaButtonReceiver(
+                android.app.PendingIntent.getBroadcast(
+                    this@ReaderService, 0,
+                    Intent(Intent.ACTION_MEDIA_BUTTON).setClass(this@ReaderService, MediaButtons::class.java),
+                    android.app.PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
             isActive = true
         }
 
@@ -244,6 +253,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
                 whenTtsReady { load(url, html) }
             }
             ACTION_TOGGLE -> if (playing) pause() else resume()
+            ACTION_RESUME_LAST -> if (chapter == null && loadJob?.isActive != true) resumeLast() else if (!playing) resume()
             ACTION_NEXT_PARAGRAPH -> skipParagraph(1)
             ACTION_PREV_PARAGRAPH -> skipParagraph(-1)
             ACTION_NEXT_CHAPTER -> nextChapter()
@@ -252,7 +262,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
             ACTION_SETTINGS_CHANGED -> onSettingsChanged()
             ACTION_STOP -> stopReading()
         }
-        if (chapter == null && loadJob?.isActive != true && intent?.action !in setOf(ACTION_PLAY_URL, ACTION_PLAY_PENDING_PAGE)) {
+        if (chapter == null && loadJob?.isActive != true && intent?.action !in setOf(ACTION_PLAY_URL, ACTION_PLAY_PENDING_PAGE, ACTION_RESUME_LAST)) {
             // Nothing to control (e.g. a stale notification button): shut down again.
             stopReading()
         }
@@ -686,6 +696,17 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         unregisterNoisy()
         if (pieces.isNotEmpty()) index = pieces.lastIndex
         publishState(ReaderStatus.FINISHED, message)
+    }
+
+    /** Reads on in the book read most recently, where it stopped (from a media button). */
+    private fun resumeLast() {
+        val url = BookStore.get(this).items.value.firstOrNull()?.lastChapterUrl
+        if (url == null) {
+            stopReading()
+            return
+        }
+        chaptersRead = 0
+        whenTtsReady { load(url, html = null) }
     }
 
     private fun stopReading() {
