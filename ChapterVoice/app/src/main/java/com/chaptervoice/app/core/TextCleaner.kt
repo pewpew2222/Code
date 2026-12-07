@@ -63,7 +63,7 @@ object TextCleaner {
         language: String? = null,
         pronunciation: Pronunciation = Pronunciation.NONE,
     ): String {
-        var result = removeEmoticons(text)
+        var result = removeEmoticons(tidyEllipses(text))
         result = fixSymbols(result)
         result = fixLookAlikeLetters(result)
         if (language == "en") result = toPlainLatin(result)
@@ -107,6 +107,32 @@ object TextCleaner {
         result = out.toString()
         return result
     }
+
+    /** Spaced dots: ". . .", ". . . ." */
+    private val SPACED_DOTS = Regex("\\.(?:[ \\u00A0]\\.){2,}")
+
+    /** Runs of dots and ellipsis characters: "......", "…..", "...…". */
+    private val DOT_RUN = Regex("(?:\\.{2,}|…)[.…]*")
+
+    /** A space between a word and its ellipsis: "word …" (not at the start of a quote). */
+    private val SPACE_BEFORE_ELLIPSIS = Regex("(?<=[\\p{L}\\p{N},;:!?)\\]])[ \\u00A0]+…")
+
+    /**
+     * Every way of writing an ellipsis becomes one "…" right after its word, which voices
+     * read as a pause instead of "dot dot dot".
+     */
+    internal fun tidyEllipses(text: String): String {
+        var result = SPACED_DOTS.replace(text, "…")
+        result = DOT_RUN.replace(result, "…")
+        result = SPACE_BEFORE_ELLIPSIS.replace(result, "…")
+        return result
+    }
+
+    /** A paragraph that is only an ellipsis, maybe quoted: '"…"', "…?", "……!". A silence. */
+    private val ONLY_ELLIPSIS = Regex("^[\\s\"“”'‘’(\\[]*…[…?!\\s]*[\\s\"“”'‘’)\\]]*$")
+
+    /** Whether [piece] says nothing but "…": read as a short silence. */
+    fun isSilence(piece: String): Boolean = ONLY_ELLIPSIS.matches(piece)
 
     /** "MP" on its own is read by voices as "megapixel"; spaced letters are read as letters. */
     private val MANA_POINTS = Regex("(?<![\\p{L}\\p{N}])MP(?![\\p{L}\\p{N}])")
@@ -199,7 +225,7 @@ object TextCleaner {
         result = EMOTICON.replace(result, "")
         result = TILDE.replace(result, "")
         // Leftover arm/table pieces around a removed kaomoji, e.g. "╯︵ ┻━┻".
-        if (!LETTER_OR_DIGIT.containsMatchIn(result)) return ""
+        if (!LETTER_OR_DIGIT.containsMatchIn(result)) return if (isSilence(text)) text.trim() else ""
         return result.replace(Regex("\\s{2,}"), " ").trim()
     }
 

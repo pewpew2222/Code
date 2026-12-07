@@ -451,6 +451,22 @@ class TextCleanerTest {
     }
 
     @Test
+    fun ellipsesBecomeOnePause() {
+        assertEquals("Wait… what?", TextCleaner.clean("Wait ... what?"))
+        assertEquals("Wait… what?", TextCleaner.clean("Wait. . . what?"))
+        assertEquals("No…", TextCleaner.clean("No......"))
+        assertEquals("I… I see…", TextCleaner.clean("I.. I see…."))
+        assertEquals("\"…he said so.\"", TextCleaner.clean("\"...he said so.\""))
+        // Ordinary dots stay.
+        assertEquals("U.S.A. is far. It costs 1.5 gold.", TextCleaner.clean("U.S.A. is far. It costs 1.5 gold."))
+        assertEquals("[\"…\"]", "[" + TextCleaner.clean("\". . .\"") + "]")
+        assertEquals("…?", TextCleaner.clean("......?"))
+        assertEquals(true, TextCleaner.isSilence(TextCleaner.clean("\". . .\"")))
+        assertEquals(true, TextCleaner.isSilence(TextCleaner.clean("......?")))
+        assertEquals(false, TextCleaner.isSilence(TextCleaner.clean("...Fine.")))
+    }
+
+    @Test
     fun straySpacesInsideQuotationMarksAreRemoved() {
         assertEquals("\"Have you been summoning spirits nonstop since then?\"", TextCleaner.clean("\" Have you been summoning spirits nonstop since then?\""))
         assertEquals("\"Yeah,\" he said, \"a bit.\"", TextCleaner.clean("\" Yeah, \" he said, \"a bit. \""))
@@ -540,7 +556,7 @@ class TextCleanerTest {
             "Read on my-novel-site.com today.",
             "It cost 3.5 coins.",
             "He learned C++ and 2+2 math.",
-            "He paused... then left.",
+            "He paused… then left.",
             "Mr. Smith and Dr.Who met.",
             "Wait.What?",
         )

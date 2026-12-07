@@ -98,6 +98,8 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         const val ACTION_STOP = "com.chaptervoice.STOP"
         const val EXTRA_URL = "url"
         private const val DEFAULT_LANGUAGE = "en"
+        /** How long a paragraph that is only "…" stays silent. */
+        private const val SILENCE_MS = 900L
 
         private const val CHANNEL_ID = "reader"
         private const val NOTIFICATION_ID = 1
@@ -474,7 +476,9 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
             val parts = if (sentencePause > 0) TextChunker.sentences(pieces[i]).ifEmpty { listOf(pieces[i]) } else listOf(pieces[i])
             parts.forEachIndexed { k, part ->
                 val id = "$generation:$i:$k"
-                tts.speak(part, if (first) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, params, id)
+                val mode = if (first) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+                // A paragraph that is only "…" is a silence in the story, not something to say.
+                if (TextCleaner.isSilence(part)) tts.playSilentUtterance(SILENCE_MS, mode, id) else tts.speak(part, mode, params, id)
                 first = false
                 lastUtteranceId = id
                 if (k < parts.lastIndex) {
