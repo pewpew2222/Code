@@ -170,26 +170,33 @@ object Contractions {
             m.groupValues[1] + " " + full
         }
         result = IS_HAS.replace(result) { m ->
-            val words = following(result, m.range.last + 1)
-            val at = words.indexOfFirst { it !in ADVERBS }
-            val verb = words.getOrNull(at)
-            val after = words.getOrNull(at + 1)
-            val full = when {
-                verb == null -> "is"
-                verb == "been" || verb == "got" || verb == "gotten" -> "has"
-                // "she's seen him", "he's killed the guard": something was done to something.
-                (verb in IRREGULAR_PARTICIPLES || verb in SAME_FORM || isRegularPast(verb)) && after in OBJECTS -> "has"
-                // "it's gone", "he's lost": a state.
-                verb in STATE_PARTICIPLES -> "is"
-                // "he's seen", "she's known", "he's come": unclear, read as written.
-                verb in IRREGULAR_PARTICIPLES || verb in SAME_FORM -> null
-                // "she's tired of it", "it's covered in blood"; a bare "-ed" word stays unclear.
-                isRegularPast(verb) -> if (after in STATE_PREPOSITIONS || verb in STATE_ADJECTIVES) "is" else null
-                else -> "is"
-            } ?: return@replace m.value
+            val full = isOrHas(following(result, m.range.last + 1)) ?: return@replace m.value
             m.groupValues[1] + " " + full
         }
         return result
+    }
+
+    /**
+     * Whether "'s" right before [words] (lower case, up to five, ending at punctuation)
+     * means "is" or "has"; null when it is unclear.
+     */
+    internal fun isOrHas(words: List<String>): String? {
+        val at = words.indexOfFirst { it !in ADVERBS }
+        val verb = words.getOrNull(at)
+        val after = words.getOrNull(at + 1)
+        return when {
+            verb == null -> "is"
+            verb == "been" || verb == "got" || verb == "gotten" -> "has"
+            // "she's seen him", "he's killed the guard": something was done to something.
+            (verb in IRREGULAR_PARTICIPLES || verb in SAME_FORM || isRegularPast(verb)) && after in OBJECTS -> "has"
+            // "it's gone", "he's lost": a state.
+            verb in STATE_PARTICIPLES -> "is"
+            // "he's seen", "she's known", "he's come": unclear, read as written.
+            verb in IRREGULAR_PARTICIPLES || verb in SAME_FORM -> null
+            // "she's tired of it", "it's covered in blood"; a bare "-ed" word stays unclear.
+            isRegularPast(verb) -> if (after in STATE_PREPOSITIONS || verb in STATE_ADJECTIVES) "is" else null
+            else -> "is"
+        }
     }
 
     private val STATE_ADJECTIVES = setOf(
@@ -225,10 +232,17 @@ object Contractions {
      * stays as it is. Chapters with dialogue in single quotation marks are left alone.
      */
     fun expandOutsideQuotes(paragraphs: List<String>): List<String> {
-        val doubleQuotes = paragraphs.any { p -> p.any { it == '"' || it == '“' || it == '”' } }
-        val singleQuoteDialogue = !doubleQuotes && paragraphs.any { SINGLE_QUOTE_OPEN.containsMatchIn(it) }
-        if (singleQuoteDialogue) return paragraphs
+        if (usesSingleQuoteDialogue(paragraphs)) return paragraphs
         return paragraphs.map { p -> segments(p).joinToString("") { (part, quoted) -> if (quoted) part else expand(part) } }
+    }
+
+    /**
+     * Dialogue in single quotation marks ('Go,' he said) cannot be told apart from
+     * apostrophes reliably, so such chapters are left alone by the narration rules.
+     */
+    internal fun usesSingleQuoteDialogue(paragraphs: List<String>): Boolean {
+        val doubleQuotes = paragraphs.any { p -> p.any { it == '"' || it == '“' || it == '”' } }
+        return !doubleQuotes && paragraphs.any { SINGLE_QUOTE_OPEN.containsMatchIn(it) }
     }
 
     /** A single quotation mark opening a quote: at the start of a paragraph or after a space. */
