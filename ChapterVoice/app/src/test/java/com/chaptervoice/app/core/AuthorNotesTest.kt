@@ -70,4 +70,19 @@ class AuthorNotesTest {
         val scene = listOf("***", "The next morning, they left the city.", "\"Let's go,\" he said.")
         assertEquals(story + scene, AuthorNotes.strip(story + scene))
     }
+
+    @Test
+    fun aNoteAtTheEndWithoutSeparatorGoesToo() {
+        val note = listOf(
+            "No, the project isn't continuing.",
+            "This was the advanced chapter for the Ko-fi subscribers. As someone emailed asking about it, here it is.",
+            "Sorry if some of you got your hopes up.",
+        )
+        assertEquals(story, AuthorNotes.strip(story + note))
+        // Story about a project or a release stays when nothing clearly says it is a note.
+        val plot = listOf("The project was his life's work.", "He smiled.")
+        assertEquals(story + plot, AuthorNotes.strip(story + plot))
+        val ending = listOf("He looked at the translator and sighed.", "Then he left.")
+        assertEquals(story + ending, AuthorNotes.strip(story + ending))
+    }
 }

@@ -59,6 +59,40 @@ object AuthorNotes {
         RegexOption.IGNORE_CASE,
     )
 
+    /** Words only a note about the site or translation uses; one of them must be in an unmarked note. */
+    private val STRONG_META = Regex(
+        "ko-?fi|patreon|discord|subscribers?\\b|advanced? chapters?|\\braws\\b|\\bmtl\\b|hiatus|release schedule|donat",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /**
+     * A note at the very end without a separator (sites often drop the "<" or "***"):
+     * paragraphs about the translation, maybe with a short sign-off after them ("Sorry
+     * if some of you got your hopes up."). Walking back from the end, at most two short
+     * sign-offs, then paragraphs that each talk about the site or translation; one of
+     * them must clearly do so (Ko-fi, Patreon, subscribers, raws, ...).
+     */
+    private fun dropUnmarkedNote(paragraphs: List<String>): List<String> {
+        var i = paragraphs.size - 1
+        var signOffs = 0
+        while (i >= 0 && signOffs < 2 && !META.containsMatchIn(paragraphs[i]) && paragraphs[i].length <= 80 &&
+            !DIALOGUE.containsMatchIn(paragraphs[i])
+        ) {
+            i--
+            signOffs++
+        }
+        var notes = 0
+        var strong = false
+        while (i >= paragraphs.size / 2 && notes < MAX_NOTE_PARAGRAPHS && META.containsMatchIn(paragraphs[i]) &&
+            !DIALOGUE.containsMatchIn(paragraphs[i])
+        ) {
+            strong = strong || STRONG_META.containsMatchIn(paragraphs[i])
+            i--
+            notes++
+        }
+        return if (notes > 0 && strong) paragraphs.take(i + 1) else paragraphs
+    }
+
     /**
      * A note after the last separator of the chapter: "<" or "***", then a few short
      * paragraphs about the translation ("This was the advanced chapter for the Ko-fi
@@ -66,7 +100,7 @@ object AuthorNotes {
      */
     private fun dropTrailingNote(paragraphs: List<String>): List<String> {
         val from = (paragraphs.size - 1 downTo maxOf(paragraphs.size - 1 - MAX_NOTE_PARAGRAPHS, paragraphs.size / 2))
-            .firstOrNull { SEPARATOR.matches(paragraphs[it]) } ?: return paragraphs
+            .firstOrNull { SEPARATOR.matches(paragraphs[it]) } ?: return dropUnmarkedNote(paragraphs)
         val note = paragraphs.drop(from + 1)
         if (note.isEmpty() || note.any { DIALOGUE.containsMatchIn(it) } || !META.containsMatchIn(note.joinToString(" "))) return paragraphs
         return paragraphs.take(from)
