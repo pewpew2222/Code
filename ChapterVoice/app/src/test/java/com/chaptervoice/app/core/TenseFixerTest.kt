@@ -164,6 +164,45 @@ class TenseFixerTest {
     }
 
     @Test
+    fun oddlyWrittenTextInAKoreanNovel() {
+        // A name with a hyphen, owning something.
+        assertEquals("Seo-yeon's eyes widened.", inParty("Seo-yeon's eyes widen."))
+        assertEquals("Seo-yeon's been waiting for an hour. Let's go.", inParty("Seo-yeon's been waiting for an hour. Let's go."))
+        // A plural subject with a verb in -s, a slip in the source; joined verbs follow it.
+        assertEquals("His eyes widened.", inParty("His eyes widens."))
+        assertEquals("They walked to the gate and opened it.", inParty("They walks to the gate and opens it."))
+        // Thinking as an act is narration; a thought is not.
+        assertEquals("He thought for a moment.", inParty("He thinks for a moment."))
+        assertEquals("He thought it over and nodded.", inParty("He thinks it over and nods."))
+        assertEquals("This is bad, he thinks. He thinks that she is lying.", inParty("This is bad, he thinks. He thinks that she is lying."))
+        // A joined verb ending the clause after a body part; nouns joined after other plural nouns stay.
+        assertEquals("He gritted his teeth and endured.", inParty("He grits his teeth and endures."))
+        assertEquals("He gathered his weapons and supplies.", inParty("He gathers his weapons and supplies."))
+        assertEquals("He ignored her hugs and kisses.", inParty("He ignores her hugs and kisses."))
+        // A game window or chat line is read as written, to the end of its paragraph.
+        for (text in listOf(
+            "Status: Poisoned. HP decreases by 1 per second.", "Kim Jin: where r u", "Skill Name: Fireball. The fire burns everything.",
+        )) {
+            assertEquals(text, inParty(text))
+        }
+        assertEquals("He opened the window. Status: Poisoned. HP decreases by 1 per second.", inParty("He opens the window. Status: Poisoned. HP decreases by 1 per second."))
+    }
+
+    /** [text] read in a short chapter told in the past, with hyphenated names used mid-sentence. */
+    private fun inParty(text: String): String {
+        val before = listOf(
+            "The cave was silent when the party arrived.",
+            "Park Min-ho raised his torch and looked around. Water dripped from the ceiling, and the walls glittered faintly.",
+            "Next to him, Kim Jin checked his bow. He nodded at Seo-yeon, who drew her dagger.",
+            "They had fought three battles that day. Lee Han-soo was limping, but he did not complain.",
+        )
+        val after = listOf("By the time they rested, the torches had burned low.", "Seo-yeon leaned against the wall and closed her eyes.")
+        val out = TenseFixer.fix(before + text + after, IS_WORD)
+        assertEquals(before + after, out.take(before.size) + out.takeLast(after.size))
+        return out[before.size]
+    }
+
+    @Test
     fun apostrophesAndCapitalsAreKept() {
         assertEquals("He’d been there. It was late. She didn’t care.", fixed("He’s been there. It’s late. She doesn’t care."))
         assertEquals("SHE SMILED. He smiled.", fixed("SHE SMILES. He smiles."))
@@ -202,8 +241,9 @@ class TenseFixerTest {
                 "TenseFixer, ${CASES.size} cases, word list ${if (words) "on" else "off"}: $right right changes, $wrong wrong, " +
                     "$missed missed; precision %.3f, recall %.3f".format(precision, recall),
             )
-            assertTrue("precision $precision", precision >= 0.97)
-            assertTrue("recall $recall", recall >= if (words) 0.97 else 0.95)
+            // No more wrong changes or misses than when the set was last measured.
+            assertTrue("$wrong wrong changes, precision $precision", wrong <= 2)
+            assertTrue("$missed missed, recall $recall", missed <= if (words) 1 else 4)
         }
     }
 

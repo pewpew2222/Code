@@ -11,14 +11,17 @@ package com.chaptervoice.app.core
  *   verbs that follow a clear subject ("he walked", "she smiles"), so a chapter full of
  *   slips still counts as long as most of its narration is in the past.
  * - Only the narration. Dialogue in quotation marks, text in brackets ("[Skill
- *   activated]") or parentheses, unquoted thoughts ("This is bad, he thought."),
- *   questions, exclamations ("Haha, this is great!", "This bastard is courting
- *   death!"), author's notes and headings, and in stories told in the third
- *   person, sentences with "I" or "you" (unquoted speech) stay as written. In stories
- *   told by "I", comments such as "I think" or "I know" stay in the present.
- * - Only verbs right after a clear subject ("he walks", "the old man nods", "his eyes
- *   widen", "there is", "everyone in the hall gasps", "what he sees shocks him"), the
- *   verbs joined to them ("turns and walks away") and "is"/"are"/"has" after a longer
+ *   activated]") or parentheses, unquoted thoughts ("This is bad, he thought."; but
+ *   "he thinks for a moment" is narration), questions, exclamations ("Haha, this is
+ *   great!", "This bastard is courting death!"), author's notes and headings, game
+ *   windows and chat lines ("Status: Poisoned. HP decreases by 1 per second."), and in
+ *   stories told in the third person, sentences with "I" or "you" (unquoted speech)
+ *   stay as written. In stories told by "I", comments such as "I think" or "I know"
+ *   stay in the present.
+ * - Only verbs right after a clear subject ("he walks", "the old man nods", "Seo-yeon's
+ *   eyes widen", "there is", "everyone in the hall gasps", "what he sees shocks him",
+ *   also with a slip in number: "they walks"), the verbs joined to them ("turns and
+ *   walks away", "grits his teeth and endures") and "is"/"are"/"has" after a longer
  *   subject. Words that may be nouns ("her looks", "long walks", "the city walls") and
  *   verbs after "to" or a modal ("to walk", "will walk") are not touched; "will"
  *   itself becomes "would", "can" "could", "doesn't" "didn't".
@@ -71,7 +74,8 @@ object TenseFixer {
          * and statements about the story's world ("In this world, the strong are respected.")
          * stay as written.
          */
-        val skipped: Boolean = tokens.any { it.text == "?" } || words.any { it in THOUGHT_WORDS } ||
+        val skipped: Boolean = tokens.any { it.text == "?" } ||
+            tokens.indices.any { k -> tokens[k].lower in THOUGHT_WORDS && !isPondering(tokens, k) } ||
             words.firstOrNull() in INTERJECTIONS || aboutTheWorld(tokens) ||
             tokens.lastOrNull()?.text == "!" && words.firstOrNull() in DEMONSTRATIVES || run {
             val joined = " " + words.joinToString(" ") + " "
@@ -79,6 +83,16 @@ object TenseFixer {
         }
         val anchors = mutableListOf<Anchor>()
         val edits = mutableListOf<Edit>()
+    }
+
+    /**
+     * "Thinks" as an act rather than a thought: "he thinks for a moment", "she thinks it
+     * over". Such sentences are narration like any other.
+     */
+    private fun isPondering(tokens: List<Tok>, v: Int): Boolean {
+        val next = tokens.getOrNull(v + 1)?.lower ?: return false
+        if (next in PONDER_AFTER) return true
+        return (next == "it" || next == "this" || next == "that" || next == "things") && tokens.getOrNull(v + 2)?.lower == "over"
     }
 
     /** "In this world, ...", "On the Tianyuan Continent, ...": what follows is usually a general fact. */
@@ -181,7 +195,13 @@ object TenseFixer {
             val tokens = tokenize(paragraph, span.first, span.last + 1)
             var current = mutableListOf<Tok>()
             var cut = false
-            tokens.forEachIndexed { i, tok ->
+            for ((i, tok) in tokens.withIndex()) {
+                // "Status: Poisoned. HP decreases by 1 per second.", "Kim Jin: where r u": a game
+                // window or chat line, read as written to the end of the paragraph.
+                if ((current.isEmpty() || lineStart(paragraph, tok)) && labelAt(tokens, i)) {
+                    if (current.isNotEmpty()) result += current
+                    return result
+                }
                 // What follows a colon is often speech, a thought or a message: not narration.
                 if (tok.text == ":") cut = true
                 if (!cut) current += tok
@@ -194,6 +214,24 @@ object TenseFixer {
             if (current.isNotEmpty()) result += current
         }
         return result
+    }
+
+    /** "Status:", "Skill Name:", "Kim Jin:", "Day 3:": up to three capitalised words and a colon. */
+    private fun labelAt(tokens: List<Tok>, i: Int): Boolean {
+        if (!tokens[i].isWord || !tokens[i].cap) return false
+        var j = i
+        while (j < tokens.size && j < i + 3 && tokens[j].isWord) {
+            val w = tokens[j]
+            if (!w.cap && !w.text.first().isDigit() || w.lower in FUNCTION_WORDS) return false
+            j++
+        }
+        return tokens.getOrNull(j)?.text.let { it == ":" || it == "：" }
+    }
+
+    private fun lineStart(text: String, tok: Tok): Boolean {
+        var k = tok.start - 1
+        while (k >= 0 && (text[k] == ' ' || text[k] == '\t')) k--
+        return k < 0 || text[k] == '\n'
     }
 
     private fun endsSentence(tokens: List<Tok>, i: Int): Boolean {
@@ -308,7 +346,8 @@ object TenseFixer {
 
     private val SPACES = Regex("\\s+")
 
-    private val TOKEN = Regex("[\\p{L}\\p{N}]+(?:['’][\\p{L}]+)*(?:-[\\p{L}\\p{N}]+)*|\\S")
+    /** Words with their apostrophes and hyphens ("Seo-yeon's", "don't"), or single marks. */
+    private val TOKEN = Regex("[\\p{L}\\p{N}]+(?:['’][\\p{L}]+)*(?:-[\\p{L}\\p{N}]+(?:['’][\\p{L}]+)*)*|\\S")
 
     private fun tokenize(text: String, from: Int, to: Int): List<Tok> =
         TOKEN.findAll(text.substring(from, to)).map { Tok(it.value, from + it.range.first) }.toList()
@@ -322,8 +361,11 @@ object TenseFixer {
 
     private class Subject(val kind: Kind, val num: Num, val end: Int, val firstPerson: Boolean = false)
 
-    /** A verb found after a subject: past, or present with its past form (null: leave it). */
-    private class Verb(val past: Boolean, val replacement: String? = null, val neutral: Boolean = false)
+    /**
+     * A verb found after a subject: past, or present with its past form (null: leave it).
+     * [mismatched]: a verb in -s after a plural subject ("they walks"), a slip in the source.
+     */
+    private class Verb(val past: Boolean, val replacement: String? = null, val neutral: Boolean = false, val mismatched: Boolean = false)
 
     private class Scanner(
         private val t: List<Tok>,
@@ -348,7 +390,10 @@ object TenseFixer {
             val low = tok.lower
             // "he's", "they're", "I'm", "it'll": the verb is part of the word.
             val apostrophe = low.indexOf('\'')
-            val possessive = low.endsWith("'s") && low.dropLast(2) in INDEFINITE
+            // "everyone's", and a name's: "Seo-yeon's eyes widen".
+            val possessive = low.endsWith("'s") && low.dropLast(2).let { owner ->
+                owner in INDEFINITE || tok.cap && owner !in CONTRACTED_SUBJECTS && owner !in FUNCTION_WORDS && owner != "let"
+            }
             if (apostrophe > 0 && !possessive) {
                 val base = low.substring(0, apostrophe)
                 if (base in CONTRACTED_SUBJECTS) contractedVerb(i, base, low.substring(apostrophe + 1))
@@ -362,7 +407,9 @@ object TenseFixer {
             if (subject.firstPerson && t[v].lower in NARRATOR_PRESENT) return v + 1
             val verb = verbAt(v, subject.kind, subject.num) ?: return maxOf(i + 1, subject.end)
             record(v, verb, subject, anchor = true)
-            if (verb.past || verb.replacement != null) chain(v, subject)
+            // After "they walks", the joined verbs may be in either form: "and opens it", "and open it".
+            val joinedTo = if (verb.mismatched) Subject(subject.kind, Num.ANY, subject.end, subject.firstPerson) else subject
+            if (verb.past || verb.replacement != null) chain(v, joinedTo)
             return v + 1
         }
 
@@ -637,7 +684,7 @@ object TenseFixer {
             // Lexical verbs.
             if (num != Num.PL && low.length > 2 && low.endsWith("s")) {
                 val base = lex.baseOf3sg(low)
-                if (base != null && base !in NEVER_CHANGED) {
+                if (base != null && (base !in NEVER_CHANGED || pondering(v))) {
                     if (!clearVerb(v, base, kind, presentS = true)) return null
                     val past = pastFor(base, v) ?: return null
                     return Verb(past = false, replacement = past)
@@ -652,13 +699,37 @@ object TenseFixer {
                     Verb(past = true)
                 }
             }
-            if (num != Num.SG && kind != Kind.RELATIVE && lex.isBase(low) && low !in NEVER_CHANGED) {
+            if (num != Num.SG && kind != Kind.RELATIVE && lex.isBase(low) && (low !in NEVER_CHANGED || pondering(v))) {
                 if (!clearVerb(v, low, kind, presentS = false)) return null
                 val past = pastFor(low, v) ?: return null
                 return Verb(past = false, replacement = past)
             }
+            if (num == Num.PL && kind != Kind.BARE && low.length > 3 && low.endsWith("s")) return mismatchedVerb(v, kind)
             return null
         }
+
+        /**
+         * "They walks to the gate.", "His eyes widens.": a plural subject with a verb in -s.
+         * After a noun the word may still be a noun ("the enemies attacks rain down"), so a
+         * verb right after it rules it out.
+         */
+        private fun mismatchedVerb(v: Int, kind: Kind): Verb? {
+            val base = lex.baseOf3sg(t[v].lower) ?: return null
+            if ((base in NEVER_CHANGED && !pondering(v)) || auxNext(v)) return null
+            if (kind != Kind.PRONOUN) {
+                val next = t.getOrNull(v + 1)
+                if (next != null && next.isWord && next.lower !in FUNCTION_WORDS && next.lower !in PARTICLES && lex.isVerbForm(next.lower)) return null
+                if (!clearVerb(v, base, kind, presentS = true)) return null
+            }
+            val past = pastFor(base, v) ?: return null
+            return Verb(past = false, replacement = past, mismatched = true)
+        }
+
+        /**
+         * "He thinks for a moment", "she ponders over it": thinking as an act, which is told
+         * like any other, unlike a thought ("This is bad, he thinks.").
+         */
+        private fun pondering(v: Int): Boolean = isPondering(t, v)
 
         /** "It is said that ..." stays. */
         private fun isSaidThat(v: Int): Boolean =
@@ -925,12 +996,15 @@ object TenseFixer {
                 val base = lex.baseOfPast(low) ?: return null
                 return if (lex.isCurated(base)) Verb(past = true) else null
             }
-            // After a plural noun, "and" more likely joins nouns: "swords and shields".
+            // After a plural noun, "and" more likely joins nouns: "swords and shields", "his
+            // weapons and supplies". Not after a body part, with the clause ending: "grits his
+            // teeth and endures.", "rubs his hands and laughs."
             val before = t.getOrNull(joint - 1)
-            val nounList = before != null && before.isWord && !used[joint - 1] && lex.isPluralNoun(before.lower)
+            val nounList = before != null && before.isWord && !used[joint - 1] && lex.isPluralNoun(before.lower) &&
+                !(t[joint].lower == "and" && clauseEndsAfter(w) && ownBodyParts(joint - 1))
             if (subject.num != Num.PL && low.endsWith("s")) {
                 val base = lex.baseOf3sg(low) ?: return null
-                if (base in NEVER_CHANGED || auxNext(w)) return null
+                if ((base in NEVER_CHANGED && !pondering(w)) || auxNext(w)) return null
                 // Right after the first verb and ending the clause: "smiles and waves.", "shrugs and
                 // walks on" (but not "nods, and tears stream down", "and tears in her eyes").
                 val after = t.getOrNull(w + 1)
@@ -942,13 +1016,26 @@ object TenseFixer {
             }
             // "They make him kneel and beg": joined to a verb that is itself an infinitive.
             val afterInfinitive = before != null && before.isWord && !used[joint - 1] && lex.isCurated(before.lower) && before.lower !in NOUNY
-            if (subject.num != Num.SG && !infinitive && !afterInfinitive && lex.isCurated(low) && low !in NEVER_CHANGED && !nounList) {
+            if (subject.num != Num.SG && !infinitive && !afterInfinitive && lex.isCurated(low) &&
+                (low !in NEVER_CHANGED || pondering(w)) && !nounList
+            ) {
                 // "They look at each other and laugh.", but not "fought for honor and love".
-                val last = t[joint].lower == "and" && low !in NOUNY && low !in STATIVE &&
-                    t.getOrNull(w + 1).let { it == null || it.text in END_MARKS }
+                val last = t[joint].lower == "and" && low !in NOUNY && low !in STATIVE && clauseEndsAfter(w)
                 if (last || strongAfter(w, low)) return pastFor(low, w)?.let { Verb(past = false, replacement = it) }
             }
             return null
+        }
+
+        private fun clauseEndsAfter(w: Int): Boolean = t.getOrNull(w + 1).let { it == null || it.text in END_MARKS }
+
+        /** Someone's own body parts: "his teeth", "her trembling hands". */
+        private fun ownBodyParts(n: Int): Boolean {
+            if (t[n].lower !in BODY_PARTS) return false
+            for (j in n - 1 downTo maxOf(0, n - 3)) {
+                if (!t[j].isWord) return false
+                if (t[j].lower in POSSESSIVES) return true
+            }
+            return false
         }
 
         // ------------------------------------------------ "is" after a longer subject
@@ -1278,6 +1365,12 @@ object TenseFixer {
 
     private val SPECIFIC_DETERMINERS = wordSet("the these those his her their my our")
 
+    private val POSSESSIVES = wordSet("his her their its my our your")
+
+    private val BODY_PARTS = wordSet(
+        "teeth eyes fists hands arms lips shoulders legs feet fingers brows eyebrows knees ears cheeks palms wings fangs claws",
+    )
+
     /** Words that start unquoted speech or thoughts: "Haha, this is great!" */
     private val INTERJECTIONS = wordSet(
         """
@@ -1344,13 +1437,18 @@ object TenseFixer {
     /** Base forms that are also adjectives: "his hands free, he ..." is no verb. */
     private val ADJECTIVE_VERBS = wordSet("free open empty clear clean dry wet warm calm still close ready steady level")
 
-    /** Never changed: "need" in "he need not", "dare", and verbs that mean thinking. */
+    /** Verbs that mean thinking: never changed, except as an act ("he thinks for a moment"). */
     private val NEVER_CHANGED = wordSet("think wonder ponder muse rethink")
+
+    /** After "thinks", what makes it an act of thinking rather than a thought. */
+    private val PONDER_AFTER = wordSet("for about of over hard deeply back carefully twice")
 
     private val WORLD_WORDS = wordSet("world worlds continent continents realm realms jianghu universe era age")
 
     /** What a narrator telling his story says in the present: "I still remember that day." */
-    private val NARRATOR_PRESENT = wordSet("know remember recall believe suppose guess admit understand hope wish doubt bet swear mean")
+    private val NARRATOR_PRESENT = wordSet(
+        "know remember recall believe suppose guess admit understand hope wish doubt bet swear mean think wonder ponder",
+    )
 
     /** Sounds that are often nouns before a verb: "the wolf howls | fill the night". */
     private val SOUNDS = wordSet(
