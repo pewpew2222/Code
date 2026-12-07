@@ -106,6 +106,11 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean("fix_tense", false)
         set(value) = prefs.edit().putBoolean("fix_tense", value).apply()
 
+    /** Say censored swear words in full: "f***" -> "fuck", "Motherf—" -> "Motherfucker". */
+    var uncensorRule: Boolean
+        get() = prefs.getBoolean("uncensor_rule", true)
+        set(value) = prefs.edit().putBoolean("uncensor_rule", value).apply()
+
     /** Read "LV.5" as "level 5". */
     var levelRule: Boolean
         get() = prefs.getBoolean("level_rule", true)
@@ -175,6 +180,7 @@ class AppSettings(context: Context) {
         bookKey?.let { bookRules(it) }.orEmpty() + pronunciationRules,
         numberRule,
         levelRule,
+        uncensorRule,
     )
 
     /** "system", "light" or "dark". */

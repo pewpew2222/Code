@@ -290,4 +290,6 @@
     <string name="setting_expand_contractions_hint">it\'d be → it would be, don\'t → do not. Repliker inom citattecken läses som de står.</string>
     <string name="setting_fix_tense">Rätta blandad tempus i berättartexten</string>
     <string name="setting_fix_tense_hint">She smiles → She smiled när kapitlet berättas i dåtid (engelska). Repliker, tankar och [systemtext] läses som de står.</string>
+    <string name="setting_uncensor">Läs censurerade svordomar fullt ut</string>
+    <string name="setting_uncensor_hint">f*** → fuck, sh*t → shit, Motherf— → Motherfucker</string>
 </resources>

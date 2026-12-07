@@ -110,6 +110,7 @@ object TextCleaner {
         replacements: List<Replacement>,
         private val numberRule: Boolean,
         private val levelRule: Boolean = false,
+        private val uncensor: Boolean = false,
     ) {
         private val rules = replacements
             .filter { it.from.isNotBlank() }
@@ -122,6 +123,7 @@ object TextCleaner {
         fun apply(text: String): String {
             var result = if (numberRule) NUMBER_AFTER_NO.replace(text, "number ") else text
             if (levelRule) result = LEVEL.replace(result, "level ")
+            if (uncensor) result = Uncensor.apply(result, dictionary?.let { d -> d::isWord })
             for ((regex, to) in rules) result = regex.replace(result, Regex.escapeReplacement(to))
             return result
         }
