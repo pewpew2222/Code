@@ -288,4 +288,6 @@
     <string name="setting_apostrophe_rule_hint">dont → don\'t, Ill go → I\'ll go, itd → it\'d (engelska)</string>
     <string name="setting_expand_contractions">Skriv ut sammandragningar i berättartexten</string>
     <string name="setting_expand_contractions_hint">it\'d be → it would be, don\'t → do not. Repliker inom citattecken läses som de står.</string>
+    <string name="setting_fix_tense">Rätta blandad tempus i berättartexten</string>
+    <string name="setting_fix_tense_hint">She smiles → She smiled när kapitlet berättas i dåtid (engelska). Repliker, tankar och [systemtext] läses som de står.</string>
 </resources>

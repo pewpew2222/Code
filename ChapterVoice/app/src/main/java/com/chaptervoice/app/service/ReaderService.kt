@@ -47,6 +47,7 @@ import com.chaptervoice.app.data.LocalBooks
 import com.chaptervoice.app.core.ChapterParser
 import com.chaptervoice.app.core.TextChunker
 import com.chaptervoice.app.core.TextCleaner
+import com.chaptervoice.app.core.TenseFixer
 import com.chaptervoice.app.data.BookStore
 import com.chaptervoice.app.data.BookmarkStore
 import com.chaptervoice.app.data.ImageCache
@@ -646,13 +647,21 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     /** The chapter as cleaned pieces of text, ready for the TTS engine. */
     private fun buildPieces(loaded: Chapter): List<String> {
         val bookKey = BookKey.of(loaded.url)
+        val withHeading = settings.readTitle && loaded.heading.isNotBlank()
         var raw = buildList {
-            if (settings.readTitle && loaded.heading.isNotBlank()) add(loaded.heading)
+            if (withHeading) add(loaded.heading)
             addAll(loaded.paragraphs)
         }
         val english = loaded.language == null || loaded.language.startsWith("en")
         if (settings.rulesActive(bookKey) && english) {
             if (settings.apostropheRule) raw = raw.map { Contractions.fixMissingApostrophes(it) }
+            // Tense before expanding: apostrophes must be in place for "dont" -> "didn't", and the
+            // "he'd been" / "didn't" this writes is then spelled out with the rest of the narration.
+            if (settings.fixTense) {
+                val skip = if (withHeading) 1 else 0
+                val isWord = TextCleaner.dictionary?.let { d -> { w: String -> d.isWord(w) } }
+                raw = raw.take(skip) + TenseFixer.fix(raw.drop(skip), isWord)
+            }
             if (settings.expandContractions) raw = Contractions.expandOutsideQuotes(raw)
         }
         // With text rules switched off, the text is read exactly as written.

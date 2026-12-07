@@ -101,6 +101,11 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean("expand_contractions", false)
         set(value) = prefs.edit().putBoolean("expand_contractions", value).apply()
 
+    /** Put present-tense slips in past-tense narration in the past ("She smiles." -> "She smiled."); dialogue stays as written. */
+    var fixTense: Boolean
+        get() = prefs.getBoolean("fix_tense", false)
+        set(value) = prefs.edit().putBoolean("fix_tense", value).apply()
+
     /** Read "LV.5" as "level 5". */
     var levelRule: Boolean
         get() = prefs.getBoolean("level_rule", true)
