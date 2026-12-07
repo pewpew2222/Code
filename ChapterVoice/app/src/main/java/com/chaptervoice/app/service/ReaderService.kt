@@ -40,6 +40,7 @@ import com.chaptervoice.app.core.BookNames
 import com.chaptervoice.app.core.CoverFinder
 import com.chaptervoice.app.core.Chapter
 import com.chaptervoice.app.core.ChapterFetcher
+import com.chaptervoice.app.core.Contractions
 import com.chaptervoice.app.core.LocalBookException
 import com.chaptervoice.app.core.LocalBookParser
 import com.chaptervoice.app.data.LocalBooks
@@ -645,9 +646,14 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     /** The chapter as cleaned pieces of text, ready for the TTS engine. */
     private fun buildPieces(loaded: Chapter): List<String> {
         val bookKey = BookKey.of(loaded.url)
-        val raw = buildList {
+        var raw = buildList {
             if (settings.readTitle && loaded.heading.isNotBlank()) add(loaded.heading)
             addAll(loaded.paragraphs)
+        }
+        val english = loaded.language == null || loaded.language.startsWith("en")
+        if (settings.rulesActive(bookKey) && english) {
+            if (settings.apostropheRule) raw = raw.map { Contractions.fixMissingApostrophes(it) }
+            if (settings.expandContractions) raw = Contractions.expandOutsideQuotes(raw)
         }
         // With text rules switched off, the text is read exactly as written.
         val text = if (settings.rulesActive(bookKey)) {

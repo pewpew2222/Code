@@ -91,6 +91,16 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean("number_rule", true)
         set(value) = prefs.edit().putBoolean("number_rule", value).apply()
 
+    /** Put back left-out apostrophes: "dont" -> "don't", "Ill go" -> "I'll go". */
+    var apostropheRule: Boolean
+        get() = prefs.getBoolean("apostrophe_rule", true)
+        set(value) = prefs.edit().putBoolean("apostrophe_rule", value).apply()
+
+    /** Say contractions in the narration in full ("it'd be" -> "it would be"); dialogue stays as written. */
+    var expandContractions: Boolean
+        get() = prefs.getBoolean("expand_contractions", false)
+        set(value) = prefs.edit().putBoolean("expand_contractions", value).apply()
+
     /** Read "LV.5" as "level 5". */
     var levelRule: Boolean
         get() = prefs.getBoolean("level_rule", true)

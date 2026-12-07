@@ -359,6 +359,8 @@ private fun TextRulesGroup(settings: AppSettings, onChanged: () -> Unit) {
     var rules by remember { mutableStateOf(settings.pronunciationRules) }
     var numberRule by remember { mutableStateOf(settings.numberRule) }
     var levelRule by remember { mutableStateOf(settings.levelRule) }
+    var apostropheRule by remember { mutableStateOf(settings.apostropheRule) }
+    var expandContractions by remember { mutableStateOf(settings.expandContractions) }
     var books by remember { mutableStateOf(settings.booksWithRules()) }
     var editingBook by remember { mutableStateOf<String?>(null) }
     var editingRules by remember { mutableStateOf(false) }
@@ -384,6 +386,18 @@ private fun TextRulesGroup(settings: AppSettings, onChanged: () -> Unit) {
         SwitchRow(stringResource(R.string.setting_level_rule), checked = levelRule) {
             levelRule = it
             settings.levelRule = it
+            onChanged()
+        }
+        RowDivider()
+        SwitchRow(stringResource(R.string.setting_apostrophe_rule), stringResource(R.string.setting_apostrophe_rule_hint), checked = apostropheRule) {
+            apostropheRule = it
+            settings.apostropheRule = it
+            onChanged()
+        }
+        RowDivider()
+        SwitchRow(stringResource(R.string.setting_expand_contractions), stringResource(R.string.setting_expand_contractions_hint), checked = expandContractions) {
+            expandContractions = it
+            settings.expandContractions = it
             onChanged()
         }
         books.forEach { (key, count) ->
