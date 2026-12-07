@@ -37,6 +37,24 @@ class ContractionsTest {
     }
 
     @Test
+    fun hasBeforeWhatWasDone() {
+        assertEquals(
+            listOf("He has eaten the bread. She has seen him. He has killed the guard. It has been long."),
+            narration("He's eaten the bread. She's seen him. He's killed the guard. It's been long."),
+        )
+        assertEquals(listOf("It is gone. She is tired of it. It is covered in blood. He is tall."), narration("It's gone. She's tired of it. It's covered in blood. He's tall."))
+        // Unclear: read as written.
+        assertEquals(listOf("He's seen. She's known. He's come."), narration("He's seen. She's known. He's come."))
+    }
+
+    @Test
+    fun verbsThatLookTheSameNeedAHint() {
+        assertEquals(listOf("He'd come. She'd put it down. He'd read."), narration("He'd come. She'd put it down. He'd read."))
+        assertEquals(listOf("He had already come. He would come if asked."), narration("He'd already come. He'd come if asked."))
+        assertEquals(listOf("He would go. He had gone. She had already left."), narration("He'd go. He'd gone. She'd already left."))
+    }
+
+    @Test
     fun dialogueStaysAsWritten() {
         assertEquals(
             listOf("\"I'd go,\" he said. It would be late, \"but don't wait.\""),

@@ -102,9 +102,28 @@ object Contractions {
         "gotten", "got", "had", "made", "said", "told", "thought", "found", "left", "lost", "heard", "felt", "kept",
         "brought", "bought", "caught", "taught", "fought", "sought", "written", "spoken", "broken", "chosen",
         "driven", "ridden", "risen", "stolen", "woken", "worn", "torn", "sworn", "shown", "grown", "thrown",
-        "flown", "drawn", "begun", "run", "won", "slept", "met", "sent", "spent", "built", "held", "stood",
-        "understood", "killed", "already",
+        "flown", "drawn", "begun", "won", "slept", "met", "sent", "spent", "built", "held", "stood",
+        "understood", "hidden", "beaten", "bitten", "forgiven", "frozen", "shaken", "fed", "led", "paid",
     )
+
+    /** Verbs whose past participle looks like the base form: "he'd come" is "would" or "had". */
+    private val SAME_FORM = setOf(
+        "come", "become", "overcome", "run", "put", "cut", "hit", "let", "set", "read", "hurt", "shut", "quit",
+        "spread", "cost", "burst", "split", "bet", "cast", "upset",
+    )
+
+    /** Participles after "'s" that describe a state: "it's gone", "he's lost" read as "is". */
+    private val STATE_PARTICIPLES = setOf("gone", "done", "lost", "broken", "hidden", "worn", "torn", "frozen", "shaken", "beaten")
+
+    /** Words that start the object of a verb: "she's seen *him*", "he's taken *the* sword". */
+    private val OBJECTS = setOf(
+        "him", "her", "it", "them", "me", "us", "you", "the", "a", "an", "his", "my", "your", "their", "our", "its",
+        "someone", "something", "everything", "nothing", "everyone", "anyone", "anything", "myself", "himself",
+        "herself", "themselves", "yourself", "itself", "ourselves", "some", "many", "enough", "two", "three",
+    )
+
+    /** Words after an "-ed" word that make it describe a state: "she's tired of", "it's covered in". */
+    private val STATE_PREPOSITIONS = setOf("by", "of", "about", "with", "at", "in", "from", "to", "for", "into", "on")
 
     private val ORDINARY = listOf(
         Regex("(?i)\\b(won)${APOS}t\\b") to "will not",
@@ -127,23 +146,72 @@ object Contractions {
             result = regex.replace(result) { m -> keepCase(m.value, to.replace("$1", m.groupValues[1])) }
         }
         result = WOULD_HAD.replace(result) { m ->
-            // "I'd rather", "you'd better" decide by the very next word.
-            val first = WORD.find(result, m.range.last + 1)?.takeIf { it.range.first == m.range.last + 2 }?.value?.lowercase()
-            val next = if (first == "rather" || first == "better") first else verbAfter(result, m.range.last + 1)
+            val words = following(result, m.range.last + 1)
+            val first = words.firstOrNull()
+            val at = words.indexOfFirst { it !in ADVERBS }
+            val verb = words.getOrNull(at)
+            val before = if (at > 0) words.subList(0, at) else emptyList()
+            val after = words.getOrNull(at + 1)
             val full = when {
-                next == null -> null
-                next == "better" -> "had"
-                next in IRREGULAR_PARTICIPLES || (next.endsWith("ed") && !next.endsWith("eed") && next !in BASE_VERBS) -> "had"
-                next in BASE_VERBS || next in setOf("rather", "like", "love", "prefer", "imagine", "hate") -> "would"
+                // "I'd rather", "you'd better" decide by the very next word.
+                first == "rather" -> "would"
+                first == "better" -> "had"
+                verb == null -> null
+                // "he'd come" can be "would come" or "had come": only a hint decides.
+                verb in SAME_FORM -> when {
+                    "already" in before || after == "already" -> "had"
+                    after == "if" || after == "unless" -> "would"
+                    else -> null
+                }
+                verb in IRREGULAR_PARTICIPLES || isRegularPast(verb) -> "had"
+                verb in BASE_VERBS || verb in setOf("like", "love", "prefer", "imagine", "hate") -> "would"
                 else -> null
             } ?: return@replace m.value
             m.groupValues[1] + " " + full
         }
         result = IS_HAS.replace(result) { m ->
-            val next = verbAfter(result, m.range.last + 1)
-            m.groupValues[1] + " " + if (next == "been" || next == "got" || next == "gotten") "has" else "is"
+            val words = following(result, m.range.last + 1)
+            val at = words.indexOfFirst { it !in ADVERBS }
+            val verb = words.getOrNull(at)
+            val after = words.getOrNull(at + 1)
+            val full = when {
+                verb == null -> "is"
+                verb == "been" || verb == "got" || verb == "gotten" -> "has"
+                // "she's seen him", "he's killed the guard": something was done to something.
+                (verb in IRREGULAR_PARTICIPLES || verb in SAME_FORM || isRegularPast(verb)) && after in OBJECTS -> "has"
+                // "it's gone", "he's lost": a state.
+                verb in STATE_PARTICIPLES -> "is"
+                // "he's seen", "she's known", "he's come": unclear, read as written.
+                verb in IRREGULAR_PARTICIPLES || verb in SAME_FORM -> null
+                // "she's tired of it", "it's covered in blood"; a bare "-ed" word stays unclear.
+                isRegularPast(verb) -> if (after in STATE_PREPOSITIONS || verb in STATE_ADJECTIVES) "is" else null
+                else -> "is"
+            } ?: return@replace m.value
+            m.groupValues[1] + " " + full
         }
         return result
+    }
+
+    private val STATE_ADJECTIVES = setOf(
+        "tired", "scared", "worried", "excited", "surprised", "interested", "married", "annoyed", "bored",
+        "confused", "shocked", "pleased", "embarrassed", "exhausted", "terrified", "frightened", "amazed",
+        "satisfied", "disappointed", "relieved", "injured", "wounded", "dead", "naked", "stunned", "trapped",
+    )
+
+    private fun isRegularPast(word: String) =
+        word.length > 4 && word.endsWith("ed") && !word.endsWith("eed") && word !in BASE_VERBS
+
+    /** Up to five words right after [end], lower case, until punctuation ends the clause. */
+    private fun following(text: String, end: Int): List<String> {
+        val words = mutableListOf<String>()
+        var pos = end
+        while (words.size < 5) {
+            val m = WORD.find(text, pos) ?: break
+            if (text.substring(pos, m.range.first).any { !it.isWhitespace() }) break
+            words += m.value.lowercase()
+            pos = m.range.last + 1
+        }
+        return words
     }
 
     private fun keepCase(original: String, full: String): String =
