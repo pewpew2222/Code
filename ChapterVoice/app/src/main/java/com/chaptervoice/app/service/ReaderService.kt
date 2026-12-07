@@ -127,6 +127,9 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     private var index = 0
     private var playing = false
 
+    /** Makes Android see ChapterVoice as the app playing, so media buttons come here. */
+    private val silentAudio = SilentAudio()
+
     /** Increased whenever queued speech becomes stale, so old callbacks are ignored. */
     private var generation = 0
     private var loadJob: Job? = null
@@ -285,6 +288,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         unregisterNoisy()
         if (wakeLock.isHeld) wakeLock.release()
         mediaSession.release()
+        silentAudio.release()
         super.onDestroy()
     }
 
@@ -442,6 +446,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         if (chapter == null || pieces.isEmpty()) return
         if (!requestFocus()) return
         playing = true
+        silentAudio.start()
         if (!wakeLock.isHeld) wakeLock.acquire(6 * 60 * 60 * 1000L)
         registerNoisy()
         speakFrom(index)
@@ -450,6 +455,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     private fun pause() {
         if (!playing) return
         playing = false
+        silentAudio.stop()
         generation++
         tts.stop()
         if (wakeLock.isHeld) wakeLock.release()
@@ -713,6 +719,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     /** Stops after the current chapter but keeps the notification so the user can continue. */
     private fun finish(message: String) {
         playing = false
+        silentAudio.stop()
         generation++
         tts.stop()
         if (wakeLock.isHeld) wakeLock.release()
@@ -734,6 +741,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
 
     private fun stopReading() {
         playing = false
+        silentAudio.stop()
         generation++
         loadJob?.cancel()
         prefetch?.second?.cancel()
@@ -751,6 +759,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
 
     private fun showError(message: String) {
         playing = false
+        silentAudio.stop()
         generation++
         if (wakeLock.isHeld) wakeLock.release()
         unregisterNoisy()
