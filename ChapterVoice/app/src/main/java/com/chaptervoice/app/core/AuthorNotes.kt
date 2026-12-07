@@ -40,6 +40,15 @@ object AuthorNotes {
         RegexOption.IGNORE_CASE,
     )
 
+    /** The most paragraphs a notes heading takes with it. */
+    private const val MAX_NOTE_PARAGRAPHS = 5
+
+    private val SCENE_BREAK = Regex("^\\s*(?:[*~=#◇◆○●•·_\\-–—]\\s*){3,}$")
+    private val DIALOGUE = Regex("^\\s*[\"“「『]")
+
+    /** After a note, the story is clearly back: a scene break or a line of dialogue. */
+    private fun storyGoesOn(paragraph: String) = SCENE_BREAK.matches(paragraph) || DIALOGUE.containsMatchIn(paragraph)
+
     fun strip(paragraphs: List<String>): List<String> {
         val result = mutableListOf<String>()
         var i = 0
@@ -47,9 +56,17 @@ object AuthorNotes {
             val p = paragraphs[i]
             when {
                 HEADER.matches(p) -> {
-                    // A notes section at the end runs to the end of the chapter; one near the
-                    // start is only the paragraph after it.
-                    i = if (i >= paragraphs.size / 2) paragraphs.size else i + 2
+                    // Near the start only the heading itself goes. Near the end the note under
+                    // it goes too: at most MAX_NOTE_PARAGRAPHS, and never past the point where
+                    // the story clearly goes on (a scene break or a line of dialogue).
+                    i++
+                    if (i >= paragraphs.size / 2) {
+                        var taken = 0
+                        while (i < paragraphs.size && taken < MAX_NOTE_PARAGRAPHS && !storyGoesOn(paragraphs[i])) {
+                            i++
+                            taken++
+                        }
+                    }
                     continue
                 }
                 NOTE_PARAGRAPH.containsMatchIn(p) || CODE_PARAGRAPH.containsMatchIn(p) -> Unit

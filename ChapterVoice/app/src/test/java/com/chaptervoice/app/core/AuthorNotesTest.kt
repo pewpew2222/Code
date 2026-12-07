@@ -42,8 +42,18 @@ class AuthorNotesTest {
     }
 
     @Test
-    fun aNotesHeaderNearTheStartTakesOnlyItsNote() {
+    fun aNotesHeadingNearTheStartGoesAlone() {
         val chapter = listOf("Translator's Note", "Sorry for the delay.") + story
-        assertEquals(story, AuthorNotes.strip(chapter))
+        assertEquals(listOf("Sorry for the delay.") + story, AuthorNotes.strip(chapter))
+    }
+
+    @Test
+    fun aNoteNearTheEndTakesAtMostFiveParagraphsAndStopsWhereTheStoryGoesOn() {
+        val note = List(7) { "Note line ${it + 1}." }
+        assertEquals(story + note.drop(5), AuthorNotes.strip(story + "Editor's Notes:" + note))
+        val more = listOf("Editor's note:", "The raws had a typo here.", "***", "The fight went on.", "\"Run!\" he shouted.")
+        assertEquals(story + listOf("***", "The fight went on.", "\"Run!\" he shouted."), AuthorNotes.strip(story + more))
+        val dialogue = listOf("TL Notes:", "Oppa means older brother.", "\"Wait,\" she said.", "He waited.")
+        assertEquals(story + listOf("\"Wait,\" she said.", "He waited."), AuthorNotes.strip(story + dialogue))
     }
 }
