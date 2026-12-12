@@ -398,6 +398,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         val loaded = fresh.copy(paragraphs = ContentExtractor.stripGluedHead(fresh.paragraphs, fresh.heading.ifBlank { fresh.title }))
         val previous = chapter
         chapter = loaded
+        chapterDone = false
         applyLanguage(loaded)
         if (previous != null && previous.url != loaded.url) {
             // A bookmark on the previous chapter moves along to this one.
@@ -476,8 +477,18 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
 
     // ---------------------------------------------------------------- playback
 
+    /** Reading stopped because the chapter was read to its end: play goes on with the next one. */
+    private var chapterDone = false
+
     private fun resume() {
         if (chapter == null || pieces.isEmpty()) return
+        if (chapterDone) {
+            chapterDone = false
+            if (chapter?.nextUrl != null) {
+                nextChapter()
+                return
+            }
+        }
         if (!requestFocus()) return
         playing = true
         silentAudio.start()
@@ -574,8 +585,14 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         ReaderState.update { it.copy(chaptersRead = chaptersRead) }
         val limit = settings.chapterLimit
         when {
-            !settings.autoContinue -> finish(getString(R.string.message_chapter_done))
-            limit in 1..chaptersRead -> finish(getString(R.string.message_limit_reached, chaptersRead))
+            !settings.autoContinue -> {
+                finish(getString(R.string.message_chapter_done))
+                chapterDone = true
+            }
+            limit in 1..chaptersRead -> {
+                finish(getString(R.string.message_limit_reached, chaptersRead))
+                chapterDone = true
+            }
             else -> {
                 autoAdvance = true
                 nextChapter()
@@ -594,6 +611,12 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         val key = current?.let { requestedUrl ?: it.url }
         log.touched(current?.let { BookKey.of(it.url) ?: key }, key, current?.title.orEmpty(), index, pieces.size)
         holdAfterLoad = false
+        // The chapter limit also counts from the last press: after it stopped reading,
+        // playing again gives the full number of chapters once more.
+        if (chaptersRead != 0) {
+            chaptersRead = 0
+            ReaderState.update { it.copy(chaptersRead = 0) }
+        }
         if (playing || loadJob?.isActive == true) armSleepTimer()
     }
 
@@ -654,6 +677,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
 
     private fun seekTo(target: Int) {
         if (pieces.isEmpty()) return
+        chapterDone = false
         index = target.coerceIn(0, pieces.lastIndex)
         if (playing) {
             speakFrom(index)
@@ -688,6 +712,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
 
     private fun restartChapter() {
         if (pieces.isEmpty()) return
+        chapterDone = false
         // Already at the start: back to the previous chapter.
         if (index == 0) {
             previousChapter(atEnd = false)
@@ -699,6 +724,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
 
     private fun skipParagraph(delta: Int) {
         if (pieces.isEmpty()) return
+        chapterDone = false
         // Back from the first paragraph: the end of the previous chapter.
         if (delta < 0 && index == 0) {
             previousChapter(atEnd = true)

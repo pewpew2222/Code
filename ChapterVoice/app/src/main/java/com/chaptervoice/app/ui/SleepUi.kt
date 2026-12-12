@@ -116,7 +116,13 @@ internal fun SleepSheet(settings: AppSettings, onChanged: () -> Unit, onDismiss:
             stringResource(R.string.sleep_by_chapters),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(top = 18.dp, bottom = 8.dp),
+            modifier = Modifier.padding(top = 18.dp),
+        )
+        Text(
+            stringResource(R.string.sleep_by_chapters_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
         )
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SLEEP_CHAPTER_OPTIONS.forEach { option ->
