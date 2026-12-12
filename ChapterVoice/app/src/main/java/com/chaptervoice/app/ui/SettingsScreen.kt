@@ -71,7 +71,6 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 private val LANGUAGES = listOf("auto", "en", "sv", "zh", "ko", "ja")
-private val SLEEP_OPTIONS = listOf(0, 1, 2, 3, 5, 10, 20)
 
 @Composable
 internal fun SettingsScreen(settings: AppSettings, onChanged: () -> Unit, scrollToTop: Int = 0) {
@@ -312,6 +311,7 @@ private fun ReadingGroup(settings: AppSettings, onChanged: () -> Unit) {
     var readTitle by remember { mutableStateOf(settings.readTitle) }
     var mode by remember { mutableStateOf(settings.nextMode) }
     var limit by remember { mutableIntStateOf(settings.chapterLimit) }
+    var sleepMinutes by remember { mutableIntStateOf(settings.sleepMinutes) }
     var sheet by remember { mutableStateOf<String?>(null) }
     val modes = listOf(
         NextMode.AUTO to stringResource(R.string.mode_auto),
@@ -328,7 +328,7 @@ private fun ReadingGroup(settings: AppSettings, onChanged: () -> Unit) {
         RowDivider()
         ValueRow(
             stringResource(R.string.label_sleep),
-            if (limit == 0) stringResource(R.string.value_off) else stringResource(R.string.setting_limit, limit),
+            sleepChipText(sleepMinutes, limit, 0L).substringAfter(": "),
             onClick = { sheet = "sleep" },
         )
     }
@@ -340,12 +340,14 @@ private fun ReadingGroup(settings: AppSettings, onChanged: () -> Unit) {
             onSelect = { mode = it; settings.nextMode = it },
             onDismiss = { sheet = null },
         )
-        "sleep" -> ChoiceSheet(
-            title = stringResource(R.string.label_sleep),
-            options = SLEEP_OPTIONS.map { it to if (it == 0) stringResource(R.string.value_off) else stringResource(R.string.setting_limit, it) },
-            selected = limit,
-            onSelect = { limit = it; settings.chapterLimit = it },
-            onDismiss = { sheet = null },
+        "sleep" -> SleepSheet(
+            settings,
+            onChanged = { onChanged() },
+            onDismiss = {
+                sheet = null
+                limit = settings.chapterLimit
+                sleepMinutes = settings.sleepMinutes
+            },
         )
     }
 }

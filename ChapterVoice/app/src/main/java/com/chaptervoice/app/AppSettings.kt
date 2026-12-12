@@ -46,6 +46,11 @@ class AppSettings(context: Context) {
         get() = prefs.getInt("chapter_limit", 0)
         set(value) = prefs.edit().putInt("chapter_limit", value).apply()
 
+    /** Pause this many minutes after the last press (0 = never). A sleep timer in time. */
+    var sleepMinutes: Int
+        get() = prefs.getInt("sleep_minutes", 0)
+        set(value) = prefs.edit().putInt("sleep_minutes", value).apply()
+
     var adBlock: Boolean
         get() = prefs.getBoolean("ad_block", true)
         set(value) = prefs.edit().putBoolean("ad_block", value).apply()

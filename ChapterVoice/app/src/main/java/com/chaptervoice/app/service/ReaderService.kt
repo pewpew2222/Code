@@ -52,6 +52,7 @@ import com.chaptervoice.app.core.TenseFixer
 import com.chaptervoice.app.data.BookStore
 import com.chaptervoice.app.data.BookmarkStore
 import com.chaptervoice.app.data.ImageCache
+import com.chaptervoice.app.data.ListeningLog
 import com.chaptervoice.app.data.DownloadWorker
 import com.chaptervoice.app.data.OfflineStore
 import com.chaptervoice.app.data.ReadingPositions
@@ -136,6 +137,26 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     private var prefetch: Pair<String, Deferred<Result<Chapter>>>? = null
     private var chaptersRead = 0
 
+    /** Which chapters were read and when, and where the user last did something. */
+    private lateinit var log: ListeningLog
+
+    /** Set when a chapter ends and the next one is loaded on its own (not by the user). */
+    private var autoAdvance = false
+
+    /** Pauses reading when the sleep timer in minutes runs out; restarted by every press. */
+    private var sleepJob: Job? = null
+    private var sleepEndsAt = 0L
+
+    /** The sleep timer ran out while the next chapter was loading: do not start it. */
+    private var holdAfterLoad = false
+
+    /** Unlocking the phone counts as a sign the user is awake. */
+    private val unlockReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_USER_PRESENT) userTouched()
+        }
+    }
+
     /** The address the current chapter was opened with (its key in the offline store). */
     private var requestedUrl: String? = null
 
@@ -154,6 +175,8 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     override fun onCreate() {
         super.onCreate()
         settings = AppSettings(this)
+        log = ListeningLog.get(this)
+        ContextCompat.registerReceiver(this, unlockReceiver, IntentFilter(Intent.ACTION_USER_PRESENT), ContextCompat.RECEIVER_NOT_EXPORTED)
         val userAgent = runCatching { WebSettings.getDefaultUserAgent(this) }
             .getOrDefault("Mozilla/5.0 (Linux; Android) Mobile")
         fetcher = ChapterFetcher(userAgent) { url -> CookieManager.getInstance().getCookie(url) }
@@ -175,13 +198,13 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         createChannel()
         mediaSession = MediaSessionCompat(this, "ChapterVoice").apply {
             setCallback(object : MediaSessionCompat.Callback() {
-                override fun onPlay() = if (chapter == null && loadJob?.isActive != true) resumeLast() else resume()
-                override fun onPause() = pause()
-                override fun onStop() = stopReading()
-                override fun onSkipToNext() = nextChapter()
-                override fun onSkipToPrevious() = skipParagraph(-1)
-                override fun onFastForward() = skipParagraph(1)
-                override fun onRewind() = skipParagraph(-1)
+                override fun onPlay() { userTouched(); if (chapter == null && loadJob?.isActive != true) resumeLast() else resume() }
+                override fun onPause() { userTouched(); pause() }
+                override fun onStop() { userTouched(); stopReading() }
+                override fun onSkipToNext() { userTouched(); nextChapter() }
+                override fun onSkipToPrevious() { userTouched(); skipParagraph(-1) }
+                override fun onFastForward() { userTouched(); skipParagraph(1) }
+                override fun onRewind() { userTouched(); skipParagraph(-1) }
             })
             // Media buttons after the reader stopped reach MediaButtons, which starts it again.
             setMediaButtonReceiver(
@@ -250,6 +273,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         goForeground()
+        if (intent?.action != null) userTouched()
         when (intent?.action) {
             ACTION_PLAY_URL -> intent.getStringExtra(EXTRA_URL)?.let { url ->
                 chaptersRead = 0
@@ -282,6 +306,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     override fun onDestroy() {
         generation++
         scope.cancel()
+        runCatching { unregisterReceiver(unlockReceiver) }
         tts.stop()
         tts.shutdown()
         abandonFocus()
@@ -392,6 +417,15 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         prefetchNext(loaded)
         val next = loaded.nextUrl
         if (next != null && settings.preloadCount > 0 && !LocalBookParser.isLocal(next)) DownloadWorker.preload(this, next, settings.preloadCount)
+        val key = requestedUrl ?: loaded.url
+        log.chapterStarted(BookKey.of(loaded.url) ?: key, key, loaded.title, automatic = autoAdvance, index = index, total = pieces.size)
+        autoAdvance = false
+        if (holdAfterLoad) {
+            // The sleep timer ran out on the way here.
+            holdAfterLoad = false
+            publishState(ReaderStatus.PAUSED, getString(R.string.message_sleep_timer))
+            return
+        }
         resume()
     }
 
@@ -447,6 +481,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         if (!requestFocus()) return
         playing = true
         silentAudio.start()
+        if (sleepJob?.isActive != true) armSleepTimer()
         if (!wakeLock.isHeld) wakeLock.acquire(6 * 60 * 60 * 1000L)
         registerNoisy()
         speakFrom(index)
@@ -454,6 +489,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
 
     private fun pause() {
         if (!playing) return
+        cancelSleepTimer()
         playing = false
         silentAudio.stop()
         generation++
@@ -530,6 +566,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
 
     private fun onChapterFinished() {
         chaptersRead++
+        log.chapterFinished(requestedUrl ?: chapter?.url ?: "")
         listOfNotNull(requestedUrl, chapter?.url).forEach { ReadingPositions.get(this).remove(it) }
         if (settings.deleteAfterRead) {
             listOfNotNull(requestedUrl, chapter?.url).forEach { OfflineStore.get(this).remove(it) }
@@ -539,8 +576,59 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         when {
             !settings.autoContinue -> finish(getString(R.string.message_chapter_done))
             limit in 1..chaptersRead -> finish(getString(R.string.message_limit_reached, chaptersRead))
-            else -> nextChapter()
+            else -> {
+                autoAdvance = true
+                nextChapter()
+            }
         }
+    }
+
+    // ---------------------------------------------------------------- sleep
+
+    /**
+     * The user did something (a press anywhere, or unlocking the phone): remembered for
+     * the guess of where they fell asleep, and the sleep timer starts over.
+     */
+    private fun userTouched() {
+        val current = chapter
+        val key = current?.let { requestedUrl ?: it.url }
+        log.touched(current?.let { BookKey.of(it.url) ?: key }, key, current?.title.orEmpty(), index, pieces.size)
+        holdAfterLoad = false
+        if (playing || loadJob?.isActive == true) armSleepTimer()
+    }
+
+    /** Starts the sleep timer in minutes from now, if one is set. */
+    private fun armSleepTimer() {
+        sleepJob?.cancel()
+        sleepJob = null
+        val minutes = settings.sleepMinutes
+        if (minutes <= 0) {
+            sleepEndsAt = 0L
+            ReaderState.update { it.copy(sleepEndsAt = 0L) }
+            return
+        }
+        val ms = minutes * 60_000L
+        sleepEndsAt = System.currentTimeMillis() + ms
+        ReaderState.update { it.copy(sleepEndsAt = sleepEndsAt) }
+        sleepJob = scope.launch {
+            delay(ms)
+            sleepJob = null
+            sleepEndsAt = 0L
+            if (playing) {
+                pause()
+                publishState(ReaderStatus.PAUSED, getString(R.string.message_sleep_timer))
+            } else if (loadJob?.isActive == true) {
+                holdAfterLoad = true
+            }
+            ReaderState.update { it.copy(sleepEndsAt = 0L) }
+        }
+    }
+
+    private fun cancelSleepTimer() {
+        sleepJob?.cancel()
+        sleepJob = null
+        sleepEndsAt = 0L
+        ReaderState.update { it.copy(sleepEndsAt = 0L) }
     }
 
     /** Remember that [last] is the newest chapter, so new ones can be looked for later. */
@@ -718,6 +806,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
 
     /** Stops after the current chapter but keeps the notification so the user can continue. */
     private fun finish(message: String) {
+        cancelSleepTimer()
         playing = false
         silentAudio.stop()
         generation++
@@ -740,6 +829,8 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun stopReading() {
+        cancelSleepTimer()
+        holdAfterLoad = false
         playing = false
         silentAudio.stop()
         generation++
@@ -758,6 +849,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun showError(message: String) {
+        cancelSleepTimer()
         playing = false
         silentAudio.stop()
         generation++

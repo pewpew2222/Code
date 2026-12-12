@@ -28,6 +28,8 @@ data class ReaderUiState(
     /** True while the chapter is read without text rules (exactly as written). */
     val rulesOff: Boolean = false,
     val chaptersRead: Int = 0,
+    /** When the sleep timer in minutes pauses reading (0 = not running). */
+    val sleepEndsAt: Long = 0L,
 )
 
 /** Shared between the reader service and the UI (same process). */

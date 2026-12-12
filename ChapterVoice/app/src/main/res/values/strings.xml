@@ -105,7 +105,7 @@
     <string name="minutes_left">ca %1$d min kvar</string>
     <string name="chip_speed">%1$s×</string>
     <string name="chip_sleep_off">Sömntimer: av</string>
-    <string name="chip_sleep">Sömn: %1$d kap.</string>
+    <string name="chip_sleep">Sömn: %1$s</string>
     <string name="chip_voice">Röst och språk</string>
     <string name="chip_rules_on">Aa Textregler på</string>
     <string name="chip_rules_off">Aa Textregler av</string>
@@ -294,4 +294,23 @@
     <string name="setting_uncensor_hint">f*** → fuck, sh*t → shit, Motherf— → Motherfucker</string>
     <string name="setting_skip_notes">Hoppa över noter från redaktör och översättare</string>
     <string name="setting_skip_notes_hint">Editor\'s Notes, A/N, (T/N: …) och tack till sponsorer läses inte upp</string>
+    <string name="sleep_minutes_short">%1$d min</string>
+    <string name="sleep_chapters_short">%1$d kap.</string>
+    <string name="sleep_by_time">Efter tid</string>
+    <string name="sleep_by_time_hint">Pausar så här länge efter ditt senaste tryck – i appen, i notisen eller på hörlurarna. Varje tryck startar om tiden.</string>
+    <string name="sleep_by_chapters">Efter kapitel</string>
+    <string name="message_sleep_timer">Sömntimern pausade uppläsningen.</string>
+    <string name="when_today">idag %1$s</string>
+    <string name="when_yesterday">igår %1$s</string>
+    <string name="listen_title">Lyssningshistorik</string>
+    <string name="listen_empty">Inga kapitel upplästa ännu.</string>
+    <string name="listen_now">spelas nu</string>
+    <string name="listen_done">uppläst</string>
+    <string name="listen_stopped">avbrutet</string>
+    <string name="listen_last_touch">Senaste tryck %1$s, stycke %2$d</string>
+    <string name="listen_asleep_here">Somnade troligen här (senaste tryck %1$s, stycke %2$d)</string>
+    <string name="sleep_guess_title">Somnade du?</string>
+    <string name="sleep_guess_text">Ditt senaste tryck var %1$s i ”%2$s”, stycke %3$d. Efter det startade %4$d kapitel av sig själva.</string>
+    <string name="sleep_guess_go_back">Lyssna därifrån</string>
+    <string name="sleep_guess_no">Nej, fortsätt</string>
 </resources>

@@ -325,6 +325,7 @@ fun AppRoot(
         }
     }
     BookRulesFor(settings, bookRulesKey, onChanged = { settingsChanged() }, onDismiss = { bookRulesKey = null })
+    SleepGuessDialog(onPlayed = { nav.readerTabId = -1L; nav.playerOpen = true })
     chapterList?.let { book ->
         LocalChapterList(
             book = book,

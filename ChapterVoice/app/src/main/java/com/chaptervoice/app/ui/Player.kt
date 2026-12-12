@@ -154,7 +154,6 @@ private fun miniStatus(state: ReaderUiState): String = when (state.status) {
 // ------------------------------------------------------------------------ full-screen player
 
 private val SPEEDS = listOf(0.8f, 1.0f, 1.2f, 1.4f, 1.6f, 1.8f, 2.0f, 2.5f, 3.0f)
-private val SLEEP_CHAPTERS = listOf(0, 1, 2, 3, 5, 10)
 
 /** How long the text stays where the user scrolled it before following the reader again. */
 private const val FOLLOW_AFTER_IDLE_MS = 5_000L
@@ -179,6 +178,7 @@ internal fun NowPlayingScreen(
     fun settingsChanged() = command(ReaderService.ACTION_SETTINGS_CHANGED)
     var speed by remember { mutableFloatStateOf(settings.speechRate) }
     var sleepLimit by remember { mutableIntStateOf(settings.chapterLimit) }
+    var sleepMinutes by remember { mutableIntStateOf(settings.sleepMinutes) }
     var sheet by remember { mutableStateOf<String?>(null) }
 
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
@@ -211,6 +211,10 @@ internal fun NowPlayingScreen(
                             leadingIcon = { Icon(painterResource(R.drawable.ic_open_page), contentDescription = null) },
                             enabled = state.chapterUrl != null,
                             onClick = { menu = false; onGoToPage() },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.listen_title)) },
+                            onClick = { menu = false; sheet = "history" },
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.book_rules_title)) },
@@ -350,11 +354,9 @@ internal fun NowPlayingScreen(
                     leadingIcon = { Icon(painterResource(R.drawable.ic_fast_forward), contentDescription = null, modifier = Modifier.size(18.dp)) },
                 )
                 FilterChip(
-                    selected = sleepLimit > 0,
+                    selected = sleepLimit > 0 || sleepMinutes > 0,
                     onClick = { sheet = "sleep" },
-                    label = {
-                        Text(if (sleepLimit == 0) stringResource(R.string.chip_sleep_off) else stringResource(R.string.chip_sleep, sleepLimit))
-                    },
+                    label = { Text(sleepChipText(sleepMinutes, sleepLimit, state.sleepEndsAt)) },
                 )
                 FilterChip(
                     selected = rulesGlobalOn && rulesBookOn,
@@ -402,13 +404,16 @@ internal fun NowPlayingScreen(
                 }
             }
         }
-        "sleep" -> ChoiceSheet(
-            title = stringResource(R.string.label_sleep),
-            options = SLEEP_CHAPTERS.map { it to if (it == 0) stringResource(R.string.value_off) else stringResource(R.string.setting_limit, it) },
-            selected = sleepLimit,
-            onSelect = { sleepLimit = it; settings.chapterLimit = it },
-            onDismiss = { sheet = null },
+        "sleep" -> SleepSheet(
+            settings,
+            onChanged = { settingsChanged() },
+            onDismiss = {
+                sheet = null
+                sleepLimit = settings.chapterLimit
+                sleepMinutes = settings.sleepMinutes
+            },
         )
+        "history" -> ListeningHistorySheet(state.chapterUrl, onPlayed = { sheet = null }, onDismiss = { sheet = null })
         "rules" -> Sheet(stringResource(R.string.group_text_rules), onDismiss = { sheet = null }) {
             Text(
                 stringResource(R.string.rules_toggle_hint),
