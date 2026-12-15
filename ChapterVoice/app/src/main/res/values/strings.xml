@@ -284,6 +284,8 @@
     <string name="rule_partial_hint">T.ex. ”exp” ersätts också i ”expect”</string>
     <string name="rule_whole_word">Hela ord</string>
     <string name="rule_partial_on">Även inuti ord</string>
+    <string name="setting_repair_letters">Sätt tillbaka bortklippta bokstäver</string>
+    <string name="setting_repair_letters_hint">När en sida tagit bort t.ex. alla \"co\": Of urse I uld → Of course I could (engelska)</string>
     <string name="setting_apostrophe_rule">Rätta saknade apostrofer</string>
     <string name="setting_apostrophe_rule_hint">dont → don\'t, Ill go → I\'ll go, itd → it\'d (engelska)</string>
     <string name="setting_expand_contractions">Skriv ut sammandragningar i berättartexten</string>

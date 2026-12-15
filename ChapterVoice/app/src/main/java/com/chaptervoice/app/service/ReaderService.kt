@@ -49,6 +49,7 @@ import com.chaptervoice.app.core.ChapterParser
 import com.chaptervoice.app.core.TextChunker
 import com.chaptervoice.app.core.TextCleaner
 import com.chaptervoice.app.core.TenseFixer
+import com.chaptervoice.app.core.RemovedLetters
 import com.chaptervoice.app.data.BookStore
 import com.chaptervoice.app.data.BookmarkStore
 import com.chaptervoice.app.data.ImageCache
@@ -778,6 +779,10 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
             addAll(loaded.paragraphs)
         }
         val english = loaded.language == null || loaded.language.startsWith("en")
+        if (settings.rulesActive(bookKey) && english && settings.repairLetters) {
+            // First, so the other rules see whole words.
+            raw = RemovedLetters.fix(raw, TextCleaner.dictionary?.let { d -> { w: String -> d.isWord(w) } })
+        }
         if (settings.rulesActive(bookKey) && settings.skipNotes) raw = AuthorNotes.strip(raw)
         if (settings.rulesActive(bookKey) && english) {
             if (settings.apostropheRule) {
