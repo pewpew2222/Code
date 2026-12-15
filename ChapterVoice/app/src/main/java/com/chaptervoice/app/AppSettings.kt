@@ -154,6 +154,14 @@ class AppSettings(context: Context) {
         rulesSwitches.value++
     }
 
+    /** A book moved to another site: its own rules and switches go with it. */
+    fun moveBook(oldKey: String, newKey: String) {
+        if (oldKey == newKey) return
+        if (!bookRulesEnabled(oldKey)) setBookRulesEnabled(newKey, false)
+        val rules = bookRules(oldKey)
+        if (rules.isNotEmpty() && bookRules(newKey).isEmpty()) setBookRules(newKey, rules)
+    }
+
     /** Whether text rules are used for a chapter of [bookKey]. */
     fun rulesActive(bookKey: String?): Boolean =
         textRulesEnabled && (bookKey == null || bookRulesEnabled(bookKey))

@@ -316,4 +316,15 @@
     <string name="sleep_guess_text">Ditt senaste tryck var %1$s i ”%2$s”, stycke %3$d. Efter det startade %4$d kapitel av sig själva.</string>
     <string name="sleep_guess_go_back">Lyssna därifrån</string>
     <string name="sleep_guess_no">Nej, fortsätt</string>
+    <string name="switch_site_title">Byt sajt</string>
+    <string name="switch_site_where">%1$s · kapitel %2$d på %3$s</string>
+    <string name="switch_site_found">Kapitel %1$d finns</string>
+    <string name="switch_site_checking">Letar efter kapitel %1$d …</string>
+    <string name="switch_site_searching">Söker efter boken …</string>
+    <string name="switch_site_no_chapter">Hittade inte kapitel %1$d</string>
+    <string name="switch_site_saved">läst här förut</string>
+    <string name="switch_site_go">Byt</string>
+    <string name="switch_site_missing">Boken hittades inte på</string>
+    <string name="switch_site_hint">Tryck på en sajt för att söka efter boken där själv.</string>
+    <string name="switch_site_no_number">Det går inte att se vilket kapitel du är på (titeln har inget kapitelnummer), så det kan inte flyttas automatiskt.</string>
 </resources>

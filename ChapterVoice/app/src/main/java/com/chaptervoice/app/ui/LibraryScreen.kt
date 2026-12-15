@@ -74,6 +74,7 @@ internal fun LibraryScreen(
     onSearch: () -> Unit,
     onOpenDownloads: () -> Unit,
     onOpenFile: () -> Unit = {},
+    onSwitchSite: (Book) -> Unit = {},
     scrollToTop: Int = 0,
 ) {
     val context = LocalContext.current
@@ -120,7 +121,7 @@ internal fun LibraryScreen(
                 item(key = "first-" + books.first().key) {
                     val first = books.first()
                     Box(Modifier.animateItem()) {
-                        ContinueCard(first, positionOf(first), onContinue = { onContinue(first) }, onRemove = { onRemoveBook(first) })
+                        ContinueCard(first, positionOf(first), onContinue = { onContinue(first) }, onRemove = { onRemoveBook(first) }, onSwitchSite = { onSwitchSite(first) })
                     }
                 }
                 // Every book read, most recent first, as a shelf of covers.
@@ -130,7 +131,7 @@ internal fun LibraryScreen(
                         val itemWidth = (maxWidth - 24.dp) / 3
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             row.forEach { book ->
-                                ShelfBook(book, positionOf(book), itemWidth, onContinue = { onContinue(book) }, onRemove = { onRemoveBook(book) })
+                                ShelfBook(book, positionOf(book), itemWidth, onContinue = { onContinue(book) }, onRemove = { onRemoveBook(book) }, onSwitchSite = { onSwitchSite(book) })
                             }
                         }
                     }
@@ -234,7 +235,7 @@ private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ContinueCard(book: Book, position: ReadingPosition?, onContinue: () -> Unit, onRemove: () -> Unit) {
+private fun ContinueCard(book: Book, position: ReadingPosition?, onContinue: () -> Unit, onRemove: () -> Unit, onSwitchSite: () -> Unit) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
         shape = RoundedCornerShape(24.dp),
@@ -251,7 +252,7 @@ private fun ContinueCard(book: Book, position: ReadingPosition?, onContinue: () 
                 FilledIconButton(onClick = onContinue, modifier = Modifier.size(52.dp)) {
                     Icon(painterResource(R.drawable.ic_play), contentDescription = stringResource(R.string.continue_listening))
                 }
-                BookMenu(onRemove)
+                BookMenu(onRemove, onSwitchSite.takeIf { canSwitchSite(book) })
             }
         }
     }
@@ -260,7 +261,7 @@ private fun ContinueCard(book: Book, position: ReadingPosition?, onContinue: () 
 /** One book on the shelf: cover, name, chapter and when it was last read. Hold for options. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ShelfBook(book: Book, position: ReadingPosition?, width: Dp, onContinue: () -> Unit, onRemove: () -> Unit) {
+private fun ShelfBook(book: Book, position: ReadingPosition?, width: Dp, onContinue: () -> Unit, onRemove: () -> Unit, onSwitchSite: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     val chapter = Regex("\\d+").find(book.lastChapterTitle)?.value
     val readAgo = DateUtils.getRelativeTimeSpanString(book.updatedAt, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS).toString()
@@ -292,6 +293,9 @@ private fun ShelfBook(book: Book, position: ReadingPosition?, width: Dp, onConti
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(text = { Text(stringResource(R.string.continue_listening)) }, onClick = { menu = false; onContinue() })
+            if (canSwitchSite(book)) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.switch_site_title)) }, onClick = { menu = false; onSwitchSite() })
+            }
             DropdownMenuItem(text = { Text(stringResource(R.string.library_remove)) }, onClick = { menu = false; onRemove() })
         }
     }
@@ -314,14 +318,20 @@ private fun ProgressLine(position: ReadingPosition?) {
 }
 
 @Composable
-private fun BookMenu(onRemove: () -> Unit) {
+private fun BookMenu(onRemove: () -> Unit, onSwitchSite: (() -> Unit)? = null) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
             Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.menu))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            onSwitchSite?.let { switch ->
+                DropdownMenuItem(text = { Text(stringResource(R.string.switch_site_title)) }, onClick = { open = false; switch() })
+            }
             DropdownMenuItem(text = { Text(stringResource(R.string.library_remove)) }, onClick = { open = false; onRemove() })
         }
     }
 }
+
+/** Books from the web can move to another site; files on the phone cannot. */
+private fun canSwitchSite(book: Book) = !com.chaptervoice.app.core.LocalBookParser.isLocal(book.lastChapterUrl)

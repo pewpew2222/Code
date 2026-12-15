@@ -171,6 +171,7 @@ internal fun NowPlayingScreen(
     onGoToPage: () -> Unit,
     onOpenVoiceSettings: () -> Unit,
     onBookRules: () -> Unit,
+    onSwitchSite: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val playing = state.status == ReaderStatus.PLAYING
@@ -215,6 +216,11 @@ internal fun NowPlayingScreen(
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.listen_title)) },
                             onClick = { menu = false; sheet = "history" },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.switch_site_title)) },
+                            enabled = state.chapterUrl != null && !com.chaptervoice.app.core.LocalBookParser.isLocal(state.chapterUrl),
+                            onClick = { menu = false; onSwitchSite() },
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.book_rules_title)) },

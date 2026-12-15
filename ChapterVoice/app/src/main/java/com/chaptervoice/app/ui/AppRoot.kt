@@ -104,6 +104,8 @@ fun AppRoot(
 
     val scope = rememberCoroutineScope()
     var chapterList by remember { mutableStateOf<com.chaptervoice.app.data.LocalBook?>(null) }
+    /** The book whose site is being changed, while "switch site" is open. */
+    var switchBook by remember { mutableStateOf<com.chaptervoice.app.data.Book?>(null) }
 
     /** Starts reading [url] in the full-screen player. */
     fun play(url: String) {
@@ -234,6 +236,7 @@ fun AppRoot(
                                     scope.launch(Dispatchers.IO) { LocalBooks.delete(context, book.key) }
                                 }
                             },
+                            onSwitchSite = { switchBook = it },
                             onOpenFile = { filePicker.launch(arrayOf("application/epub+zip", "text/plain", "application/octet-stream")) },
                             onOpenUrl = { openInBrowser(it) },
                             onSearch = {
@@ -320,11 +323,20 @@ fun AppRoot(
                         nav.section = Section.SETTINGS
                     },
                     onBookRules = { bookRulesKey = readingBook },
+                    onSwitchSite = { readingBook?.let { key -> switchBook = BookStore.get(context).get(key) } },
                 )
             }
         }
     }
     BookRulesFor(settings, bookRulesKey, onChanged = { settingsChanged() }, onDismiss = { bookRulesKey = null })
+    switchBook?.let { book ->
+        SwitchSiteScreen(
+            book = book,
+            onDismiss = { switchBook = null },
+            onSwitched = { url -> switchBook = null; play(url) },
+            onOpen = { url -> switchBook = null; nav.playerOpen = false; openInBrowser(url) },
+        )
+    }
     SleepGuessDialog(onPlayed = { nav.readerTabId = -1L; nav.playerOpen = true })
     chapterList?.let { book ->
         LocalChapterList(
