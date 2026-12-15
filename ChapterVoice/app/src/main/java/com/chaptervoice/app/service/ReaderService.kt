@@ -100,10 +100,12 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         }
         const val ACTION_SETTINGS_CHANGED = "com.chaptervoice.SETTINGS_CHANGED"
         const val ACTION_STOP = "com.chaptervoice.STOP"
+        const val ACTION_RETRY = "com.chaptervoice.RETRY"
         const val EXTRA_URL = "url"
         private const val DEFAULT_LANGUAGE = "en"
         /** How long a paragraph that is only "…" stays silent. */
-        private const val SILENCE_MS = 900L
+        private val RETRY_DELAYS_MS = longArrayOf(2_000, 6_000)
+    private const val SILENCE_MS = 900L
 
         private const val CHANNEL_ID = "reader"
         private const val NOTIFICATION_ID = 1
@@ -160,6 +162,9 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
+    /** A chapter that could not be loaded, to try again. */
+    private var failedUrl: String? = null
+
     /** The address the current chapter was opened with (its key in the offline store). */
     private var requestedUrl: String? = null
 
@@ -201,7 +206,10 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         createChannel()
         mediaSession = MediaSessionCompat(this, "ChapterVoice").apply {
             setCallback(object : MediaSessionCompat.Callback() {
-                override fun onPlay() { userTouched(); if (chapter == null && loadJob?.isActive != true) resumeLast() else resume() }
+                override fun onPlay() {
+                    userTouched()
+                    if (failedUrl != null) retry() else if (chapter == null && loadJob?.isActive != true) resumeLast() else resume()
+                }
                 override fun onPause() { userTouched(); pause() }
                 override fun onStop() { userTouched(); stopReading() }
                 override fun onSkipToNext() { userTouched(); nextChapter() }
@@ -287,8 +295,9 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
                 chaptersRead = 0
                 whenTtsReady { load(url, html) }
             }
-            ACTION_TOGGLE -> if (playing) pause() else resume()
-            ACTION_RESUME_LAST -> if (chapter == null && loadJob?.isActive != true) resumeLast() else if (!playing) resume()
+            ACTION_TOGGLE -> if (playing) pause() else playOrRetry()
+            ACTION_RETRY -> retry()
+            ACTION_RESUME_LAST -> if (failedUrl != null) retry() else if (chapter == null && loadJob?.isActive != true) resumeLast() else if (!playing) resume()
             ACTION_NEXT_PARAGRAPH -> skipParagraph(1)
             ACTION_PREV_PARAGRAPH -> skipParagraph(-1)
             ACTION_NEXT_CHAPTER -> nextChapter()
@@ -297,7 +306,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
             ACTION_SETTINGS_CHANGED -> onSettingsChanged()
             ACTION_STOP -> stopReading()
         }
-        if (chapter == null && loadJob?.isActive != true && intent?.action !in setOf(ACTION_PLAY_URL, ACTION_PLAY_PENDING_PAGE, ACTION_RESUME_LAST)) {
+        if (chapter == null && loadJob?.isActive != true && intent?.action !in setOf(ACTION_PLAY_URL, ACTION_PLAY_PENDING_PAGE, ACTION_RESUME_LAST, ACTION_RETRY)) {
             // Nothing to control (e.g. a stale notification button): shut down again.
             stopReading()
         }
@@ -342,21 +351,30 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         val begin = startAt
         startAt = StartAt.SAVED
         loadJob = scope.launch {
-            val result = if (html != null) {
+            var result = if (html != null) {
                 withContext(Dispatchers.Default) { runCatching { ChapterParser.parseHtml(html, url, settings.nextMode) } }
             } else {
-                takePrefetch(url)?.await() ?: fetch(url, referrer = previous?.url)
+                // A chapter fetched ahead long ago may have failed (the phone was asleep): fetch it again.
+                takePrefetch(url)?.await()?.takeIf { it.isSuccess } ?: fetch(url, referrer = previous?.url)
+            }
+            // The network is often still waking up after a long pause: try a couple more times.
+            var tries = 0
+            while (html == null && result.isFailure && isTransient(result.exceptionOrNull()) && tries < RETRY_DELAYS_MS.size) {
+                delay(RETRY_DELAYS_MS[tries++])
+                result = fetch(url, referrer = previous?.url)
             }
 
             val autoNext = previous != null && previous.nextUrl == url
             val loaded = result.getOrElse { error ->
                 // The next chapter does not exist (yet): the book is read up to date.
                 if (autoNext && error is HttpStatusException && error.statusCode == 404) markCaughtUp(previous!!)
+                failedUrl = url
                 showError(describe(error))
                 return@launch
             }
             if (loaded.paragraphs.isEmpty()) {
                 if (autoNext) markCaughtUp(previous!!)
+                failedUrl = url
                 showError(getString(R.string.error_no_text))
                 return@launch
             }
@@ -368,8 +386,38 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
                 finish(getString(R.string.message_no_more_chapters))
                 return@launch
             }
+            failedUrl = null
             start(loaded, begin)
         }
+    }
+
+    /** Errors that often go away by themselves: no network yet, a slow or busy site. */
+    private fun isTransient(error: Throwable?): Boolean = when (error) {
+        is HttpStatusException -> error.statusCode == 429 || error.statusCode >= 500
+        is java.net.UnknownHostException, is java.net.SocketTimeoutException, is java.net.ConnectException -> true
+        is javax.net.ssl.SSLException -> true
+        is java.io.IOException -> true
+        else -> false
+    }
+
+    /** Play: or, after a chapter failed to load, try loading it again. */
+    private fun playOrRetry() = if (failedUrl != null) retry() else resume()
+
+    /**
+     * Loads the chapter that failed again. Without one (the reader was restarted in the
+     * background and forgot it), the book shown in the player continues where the
+     * library has it: its last chapter, at the saved paragraph.
+     */
+    private fun retry() {
+        val shown = ReaderState.state.value.chapterUrl?.let { BookKey.of(it) }?.let { BookStore.get(this).get(it) }
+        val url = failedUrl ?: shown?.lastChapterUrl ?: requestedUrl
+        failedUrl = null
+        if (url == null) {
+            resumeLast()
+            return
+        }
+        chaptersRead = 0
+        whenTtsReady { load(url, html = null) }
     }
 
     /** Saved (offline) chapters are used first; otherwise the chapter is downloaded. */
@@ -865,6 +913,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun stopReading() {
+        failedUrl = null
         cancelSleepTimer()
         holdAfterLoad = false
         playing = false

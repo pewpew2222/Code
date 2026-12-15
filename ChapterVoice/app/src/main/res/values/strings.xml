@@ -327,4 +327,6 @@
     <string name="switch_site_missing">Boken hittades inte på</string>
     <string name="switch_site_hint">Tryck på en sajt för att söka efter boken där själv.</string>
     <string name="switch_site_no_number">Det går inte att se vilket kapitel du är på (titeln har inget kapitelnummer), så det kan inte flyttas automatiskt.</string>
+    <string name="action_retry">Försök igen</string>
+    <string name="retry_hint">Fungerar det inte efter några försök kan sidan vilja att du öppnar den igen (t.ex. en robotkontroll). Öppna den, och tryck sedan play där.</string>
 </resources>

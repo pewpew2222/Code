@@ -111,12 +111,22 @@ internal fun MiniPlayer(state: ReaderUiState, onOpen: () -> Unit) {
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                IconButton(
-                    onClick = { ReaderService.send(context, ReaderService.ACTION_TOGGLE) },
-                    enabled = state.status != ReaderStatus.LOADING,
-                    modifier = Modifier.size(42.dp),
-                ) {
-                    PlayPauseIcon(playing, stringResource(if (playing) R.string.action_pause else R.string.action_play), 26.dp)
+                if (state.status == ReaderStatus.ERROR) {
+                    // The chapter could not be loaded: load it again.
+                    IconButton(
+                        onClick = { ReaderService.send(context, ReaderService.ACTION_RETRY) },
+                        modifier = Modifier.size(42.dp),
+                    ) {
+                        Icon(painterResource(R.drawable.ic_refresh), contentDescription = stringResource(R.string.action_retry), modifier = Modifier.size(24.dp))
+                    }
+                } else {
+                    IconButton(
+                        onClick = { ReaderService.send(context, ReaderService.ACTION_TOGGLE) },
+                        enabled = state.status != ReaderStatus.LOADING,
+                        modifier = Modifier.size(42.dp),
+                    ) {
+                        PlayPauseIcon(playing, stringResource(if (playing) R.string.action_pause else R.string.action_play), 26.dp)
+                    }
                 }
                 IconButton(
                     onClick = { ReaderService.send(context, ReaderService.ACTION_NEXT_CHAPTER) },
@@ -283,11 +293,29 @@ internal fun NowPlayingScreen(
             ) {
                 when (state.status) {
                     ReaderStatus.LOADING -> Box(contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                    ReaderStatus.ERROR, ReaderStatus.FINISHED -> Box(Modifier.padding(20.dp)) {
+                    ReaderStatus.ERROR, ReaderStatus.FINISHED -> Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Text(
                             state.message.orEmpty(),
                             color = if (state.status == ReaderStatus.ERROR) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                         )
+                        if (state.status == ReaderStatus.ERROR) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                androidx.compose.material3.Button(onClick = { command(ReaderService.ACTION_RETRY) }) {
+                                    Icon(painterResource(R.drawable.ic_refresh), contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Text(stringResource(R.string.action_retry), Modifier.padding(start = 6.dp))
+                                }
+                                if (state.chapterUrl != null) {
+                                    androidx.compose.material3.OutlinedButton(onClick = onGoToPage) {
+                                        Text(stringResource(R.string.go_to_reading_page))
+                                    }
+                                }
+                            }
+                            Text(
+                                stringResource(R.string.retry_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                     else -> ChapterText(state, onReadFrom = { ReaderService.seek(context, it) })
                 }
