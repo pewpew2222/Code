@@ -99,7 +99,7 @@ class AppSettings(context: Context) {
     /** Put back left-out apostrophes: "dont" -> "don't", "Ill go" -> "I'll go". */
     /** Put back letters a site cut out of every word ("Of urse" → "Of course"). */
     var repairLetters: Boolean
-        get() = prefs.getBoolean("repair_letters", true)
+        get() = prefs.getBoolean("repair_letters", false)
         set(value) = prefs.edit().putBoolean("repair_letters", value).apply()
 
     var apostropheRule: Boolean

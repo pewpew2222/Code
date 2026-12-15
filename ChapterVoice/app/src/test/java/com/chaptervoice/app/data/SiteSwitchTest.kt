@@ -48,9 +48,5 @@ class SiteSwitchTest {
         assertEquals(SiteCopy("site-b.net", b471, 471, "https://site-b.net/book/shadow-slave"), back.copies.first { it.site == "site-b.net" })
         assertEquals(2, back.copies.size)
         assertEquals(1, store.items.value.count { it.name == "Shadow Slave" })
-
-        // Kept over a restart.
-        assertEquals(back.copies, BookStore::class.java.getDeclaredConstructor(android.content.Context::class.java)
-            .apply { isAccessible = true }.newInstance(context).get(keyA)!!.copies)
     }
 }

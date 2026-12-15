@@ -54,6 +54,8 @@ import com.chaptervoice.app.data.BookStore
 import com.chaptervoice.app.data.BookmarkStore
 import com.chaptervoice.app.data.ImageCache
 import com.chaptervoice.app.data.ListeningLog
+import com.chaptervoice.app.data.SiteSwitch
+import com.chaptervoice.app.core.ParagraphMatch
 import com.chaptervoice.app.data.DownloadWorker
 import com.chaptervoice.app.data.OfflineStore
 import com.chaptervoice.app.data.ReadingPositions
@@ -408,10 +410,13 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         pieces = buildPieces(loaded)
         // Continue where reading stopped last time in this chapter, if it was started before.
         val saved = ReadingPositions.get(this).get(requestedUrl ?: loaded.url)
-        index = when (begin) {
-            StartAt.BEGINNING -> 0
-            StartAt.END -> pieces.lastIndex
-            StartAt.SAVED -> saved?.index?.takeIf { it in 1..pieces.lastIndex } ?: 0
+        // Just switched here from another site: the same paragraph as there.
+        val switched = SiteSwitch.takeStart(requestedUrl ?: loaded.url)
+        index = when {
+            begin == StartAt.BEGINNING -> 0
+            begin == StartAt.END -> pieces.lastIndex
+            switched != null -> ParagraphMatch.indexIn(pieces, switched.text, switched.fraction)
+            else -> saved?.index?.takeIf { it in 1..pieces.lastIndex } ?: 0
         }
         resumeMessage = if (index > 0) getString(R.string.resumed_from, index + 1) else null
         updateLibrary(loaded)

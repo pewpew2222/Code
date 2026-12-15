@@ -17,8 +17,19 @@ import java.net.URI
 /** Chapter [number] found on another site, ready to switch to. */
 data class FoundChapter(val site: String, val url: String, val title: String, val number: Int, val bookUrl: String)
 
+/** Where to start in a chapter just switched to: this paragraph, at this share of the old one. */
+data class StartPlace(val url: String, val text: String, val fraction: Float)
+
 /** Moves a book in the library to another site that has it, at the same chapter. */
 object SiteSwitch {
+
+    /** The place to continue from once the chapter switched to is loaded (read once by the reader). */
+    @Volatile
+    private var pending: StartPlace? = null
+
+    /** The place for [url], if a switch to it is waiting; forgotten once read. */
+    fun takeStart(url: String): StartPlace? = pending?.takeIf { it.url == url }?.also { pending = null }
+
     private const val TIMEOUT_MS = 25_000L
 
     fun siteOf(url: String): String = runCatching { URI(url).host.orEmpty().removePrefix("www.") }.getOrDefault("")
@@ -55,6 +66,19 @@ object SiteSwitch {
     }
 
     /**
+     * The paragraph reached in the book's current chapter and how far through it is:
+     * from the reader if it has the chapter open, else from the saved position.
+     */
+    private fun placeIn(context: Context, book: Book): Pair<String, Float>? {
+        val reader = com.chaptervoice.app.service.ReaderState.state.value
+        val open = reader.chapterUrl?.let { BookKey.of(it) } == book.key && reader.total > 1
+        if (open) return reader.currentText to (reader.position - 1).toFloat() / (reader.total - 1)
+        val saved = ReadingPositions.get(context).get(book.lastChapterUrl) ?: return null
+        if (saved.total <= 1 || saved.index <= 0) return null
+        return "" to saved.index.toFloat() / (saved.total - 1)
+    }
+
+    /**
      * Moves [book] to [found] in the library, with its settings, and remembers the site
      * it leaves. Returns the address to play.
      */
@@ -75,6 +99,7 @@ object SiteSwitch {
             arriving = SiteCopy(found.site, found.url, found.number, found.bookUrl),
         )
         AppSettings(context).moveBook(book.key, newKey)
+        pending = placeIn(context, book)?.let { (text, fraction) -> StartPlace(found.url, text, fraction) }
         return found.url
     }
 }
