@@ -329,4 +329,6 @@
     <string name="switch_site_no_number">Det går inte att se vilket kapitel du är på (titeln har inget kapitelnummer), så det kan inte flyttas automatiskt.</string>
     <string name="action_retry">Försök igen</string>
     <string name="retry_hint">Fungerar det inte efter några försök kan sidan vilja att du öppnar den igen (t.ex. en robotkontroll). Öppna den, och tryck sedan play där.</string>
+    <string name="setting_keep_reading">Fortsätt läsa när annat ljud spelas</string>
+    <string name="setting_keep_reading_hint">T.ex. videoannonser i andra appar. Samtal pausar fortfarande. Stäng av om uppläsningen ska pausa när du startar musik.</string>
 </resources>

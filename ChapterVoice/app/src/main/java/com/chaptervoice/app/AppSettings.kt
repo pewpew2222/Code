@@ -51,6 +51,11 @@ class AppSettings(context: Context) {
         get() = prefs.getInt("sleep_minutes", 0)
         set(value) = prefs.edit().putInt("sleep_minutes", value).apply()
 
+    /** Go on reading when another app starts playing sound (e.g. a video ad); calls still pause. */
+    var keepReadingOverOtherAudio: Boolean
+        get() = prefs.getBoolean("keep_reading_over_other_audio", true)
+        set(value) = prefs.edit().putBoolean("keep_reading_over_other_audio", value).apply()
+
     var adBlock: Boolean
         get() = prefs.getBoolean("ad_block", true)
         set(value) = prefs.edit().putBoolean("ad_block", value).apply()

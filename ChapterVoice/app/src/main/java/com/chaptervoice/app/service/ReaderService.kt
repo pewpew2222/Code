@@ -1013,6 +1013,11 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
                     .build(),
             )
             .setOnAudioFocusChangeListener { change ->
+                if (change != AudioManager.AUDIOFOCUS_GAIN && settings.keepReadingOverOtherAudio && !inCall()) {
+                    // Another app's sound (often a muted video ad) is not a reason to stop.
+                    // The focus is not taken back: that would pause music the user started.
+                    return@setOnAudioFocusChangeListener
+                }
                 when (change) {
                     AudioManager.AUDIOFOCUS_LOSS -> {
                         resumeOnFocusGain = false
@@ -1033,6 +1038,13 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
             .also { focusRequest = it }
         return AudioManagerCompat.requestAudioFocus(audioManager, request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
     }
+
+    /** A phone or video call is ringing or going on: then reading always pauses. */
+    private fun inCall(): Boolean = audioManager.mode in setOf(
+        AudioManager.MODE_IN_CALL,
+        AudioManager.MODE_IN_COMMUNICATION,
+        AudioManager.MODE_RINGTONE,
+    )
 
     private fun abandonFocus() {
         focusRequest?.let { AudioManagerCompat.abandonAudioFocusRequest(audioManager, it) }

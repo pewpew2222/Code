@@ -312,6 +312,7 @@ private fun ReadingGroup(settings: AppSettings, onChanged: () -> Unit) {
     var mode by remember { mutableStateOf(settings.nextMode) }
     var limit by remember { mutableIntStateOf(settings.chapterLimit) }
     var sleepMinutes by remember { mutableIntStateOf(settings.sleepMinutes) }
+    var keepReading by remember { mutableStateOf(settings.keepReadingOverOtherAudio) }
     var sheet by remember { mutableStateOf<String?>(null) }
     val modes = listOf(
         NextMode.AUTO to stringResource(R.string.mode_auto),
@@ -323,6 +324,11 @@ private fun ReadingGroup(settings: AppSettings, onChanged: () -> Unit) {
         SwitchRow(stringResource(R.string.setting_auto_continue), checked = autoContinue) { autoContinue = it; settings.autoContinue = it }
         RowDivider()
         SwitchRow(stringResource(R.string.setting_read_title), checked = readTitle) { readTitle = it; settings.readTitle = it; onChanged() }
+        RowDivider()
+        SwitchRow(stringResource(R.string.setting_keep_reading), stringResource(R.string.setting_keep_reading_hint), checked = keepReading) {
+            keepReading = it
+            settings.keepReadingOverOtherAudio = it
+        }
         RowDivider()
         ValueRow(stringResource(R.string.setting_next_mode), modes.first { it.first == mode }.second, onClick = { sheet = "mode" })
         RowDivider()
