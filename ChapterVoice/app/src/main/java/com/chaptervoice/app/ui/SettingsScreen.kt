@@ -94,6 +94,7 @@ internal fun SettingsScreen(settings: AppSettings, onChanged: () -> Unit, scroll
             TextRulesGroup(settings, onChanged)
             OfflineGroup(settings)
             BrowserGroup(settings)
+            BackupGroup()
             SettingsGroup(stringResource(R.string.group_other), R.drawable.ic_settings) {
                 val context = LocalContext.current
                 ValueRow(stringResource(R.string.setting_open_tts), stringResource(R.string.tts_system_hint), onClick = { openTtsSettings(context) })

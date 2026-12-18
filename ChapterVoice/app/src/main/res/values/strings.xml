@@ -331,4 +331,16 @@
     <string name="retry_hint">Fungerar det inte efter några försök kan sidan vilja att du öppnar den igen (t.ex. en robotkontroll). Öppna den, och tryck sedan play där.</string>
     <string name="setting_keep_reading">Fortsätt läsa när annat ljud spelas</string>
     <string name="setting_keep_reading_hint">T.ex. videoannonser i andra appar. Samtal pausar fortfarande. Stäng av om uppläsningen ska pausa när du startar musik.</string>
+    <string name="group_backup">Säkerhetskopia</string>
+    <string name="backup_export">Exportera bibliotek och inställningar</string>
+    <string name="backup_export_hint">Allt i en fil: böcker, var du är, textregler, bokmärken, historik, nedladdade kapitel</string>
+    <string name="backup_import">Importera</string>
+    <string name="backup_import_hint">Från en fil som exporterats här, t.ex. efter ominstallation</string>
+    <string name="backup_exported">Exporterade %1$d filer.</string>
+    <string name="backup_export_failed">Exporten misslyckades.</string>
+    <string name="backup_import_title">Importera säkerhetskopia?</string>
+    <string name="backup_import_text">Allt som finns i appen nu ersätts med innehållet i filen. Uppläsningen stoppas och appen startar om.</string>
+    <string name="backup_import_confirm">Importera</string>
+    <string name="backup_not_backup">Filen är ingen säkerhetskopia från ChapterVoice.</string>
+    <string name="backup_import_failed">Kunde inte läsa filen.</string>
 </resources>
