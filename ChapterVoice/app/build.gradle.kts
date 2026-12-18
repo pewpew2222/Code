@@ -16,7 +16,24 @@ android {
         versionName = "0.1.0"
     }
 
+    // A debug key kept in the project, when there is one, so builds made on any machine
+    // install as updates of each other (Android refuses an update signed with another key).
+    val projectDebugKey = rootProject.file("keystore/debug.keystore")
+    signingConfigs {
+        getByName("debug") {
+            if (projectDebugKey.exists()) {
+                storeFile = projectDebugKey
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

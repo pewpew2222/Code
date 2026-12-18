@@ -213,7 +213,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
                 override fun onPause() { userTouched(); pause() }
                 override fun onStop() { userTouched(); stopReading() }
                 override fun onSkipToNext() { userTouched(); nextChapter() }
-                override fun onSkipToPrevious() { userTouched(); skipParagraph(-1) }
+                override fun onSkipToPrevious() { userTouched(); restartChapter() }
                 override fun onFastForward() { userTouched(); skipParagraph(1) }
                 override fun onRewind() { userTouched(); skipParagraph(-1) }
             })
