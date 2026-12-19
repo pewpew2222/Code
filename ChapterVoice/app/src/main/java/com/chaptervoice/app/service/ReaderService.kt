@@ -55,6 +55,7 @@ import com.chaptervoice.app.data.BookStore
 import com.chaptervoice.app.data.BookmarkStore
 import com.chaptervoice.app.data.ImageCache
 import com.chaptervoice.app.data.ListeningLog
+import com.chaptervoice.app.data.QuickSites
 import com.chaptervoice.app.data.SiteSwitch
 import com.chaptervoice.app.core.ParagraphMatch
 import com.chaptervoice.app.data.DownloadWorker
@@ -838,7 +839,12 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
             raw = RemovedLetters.fix(raw, TextCleaner.dictionary?.let { d -> { w: String -> d.isWord(w) } })
         }
         if (settings.rulesActive(bookKey) && settings.skipNotes) raw = AuthorNotes.strip(raw)
-        if (settings.rulesActive(bookKey) && settings.stripWatermarks) raw = Watermarks.strip(raw)
+        if (settings.rulesActive(bookKey) && settings.stripWatermarks) {
+            // The chapter's own site, the sites in the app and the sites of the books read.
+            val sites = listOf(hostOf(loaded.url)) + QuickSites.groups.flatMap { it.sites } +
+                BookStore.get(this).items.value.map { hostOf(it.lastChapterUrl) }
+            raw = Watermarks.strip(raw, sites)
+        }
         if (settings.rulesActive(bookKey) && english) {
             if (settings.apostropheRule) {
                 raw = Contractions.fixMissingPossessives(raw.map { Contractions.fixMissingApostrophes(it) })

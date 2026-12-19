@@ -26,6 +26,15 @@ class WatermarksTest {
     }
 
     @Test
+    fun namesOfKnownSites() {
+        assertEquals(listOf("He nodded."), strip("He ◇ Wuxiaworld ◇ nodded."))
+        assertEquals(listOf("He nodded."), strip("He ★ WTR-LAB ★ nodded."))
+        assertEquals(listOf("He smiled. Then he left."), strip("He smiled. Support us on Royal Road! Then he left."))
+        // A site given by the app (the chapter's own site, the sites listed in it).
+        assertEquals(listOf("He nodded."), Watermarks.strip(listOf("He ◆ Moonlit Tales ◆ nodded."), listOf("moonlittales.com")))
+    }
+
+    @Test
     fun theStoryStaysAsWritten() {
         val story = listOf(
             "She read the letter on the table and frowned.",
