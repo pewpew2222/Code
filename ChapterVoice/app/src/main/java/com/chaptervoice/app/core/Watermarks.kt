@@ -52,6 +52,12 @@ object Watermarks {
         "wetriedtls", "shanghaifantasy", "dreamytranslations", "mattreadingtranslations", "azurechronicles", "curspe",
     )
 
+    /** One word, maybe with hyphens or dots: "Novelight", "WTR-LAB", "novelight.com". */
+    private val SITE_TOKEN = Regex("(?<![\\p{L}\\p{N}])[\\p{L}\\p{N}]+(?:[-.][\\p{L}\\p{N}]+)*(?![\\p{L}\\p{N}])")
+
+    /** What a removed name leaves behind: "( )", "[ ]", "◆ ◆". */
+    private val EMPTY_LEFTOVER = Regex("[(\\[]\\s*[)\\]]|[$MARKS]\\s*[$MARKS]")
+
     /** "Novel Light", "WTR-LAB", "site.com" → "novellight", "wtrlab", "site". */
     private fun squeeze(name: String) = name.lowercase().substringBeforeLast('.').filter { it.isLetterOrDigit() }
 
@@ -81,6 +87,10 @@ object Watermarks {
         }
         text = ONLY_ON.replace(text, " ")
         text = SITE_SENTENCE.replace(text) { m -> if (namesSite(m.value, known) && !hasDialogue(m.value)) "" else m.value }
+        // A site's own name is never a word of the story: it goes wherever it stands,
+        // with the marks or brackets it leaves empty.
+        val withoutNames = SITE_TOKEN.replace(text) { m -> if (squeeze(m.value).let { it.length >= 5 && it in known }) " " else m.value }
+        if (withoutNames != text) text = EMPTY_LEFTOVER.replace(withoutNames, " ")
         if (text == paragraph) return paragraph
         return text.replace(Regex("[ \\t]{2,}"), " ").replace(Regex(" +([,.;:!?…])"), "$1").trim()
     }

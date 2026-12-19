@@ -35,6 +35,15 @@ class WatermarksTest {
     }
 
     @Test
+    fun aSitesNameGoesWhereverItStands() {
+        assertEquals(listOf("The deputy chief nodded."), strip("The Novelight deputy chief nodded."))
+        assertEquals(listOf("He drew his sword."), strip("He drew his sword. novelight.com"))
+        assertEquals(listOf("He looked up."), strip("He looked up. ◆ WTR-LAB ◆"))
+        // Two ordinary words stay: "Royal Road" can be a place in the story.
+        assertEquals(listOf("They rode down the Royal Road."), strip("They rode down the Royal Road."))
+    }
+
+    @Test
     fun theStoryStaysAsWritten() {
         val story = listOf(
             "She read the letter on the table and frowned.",
