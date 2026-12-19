@@ -343,4 +343,6 @@
     <string name="backup_import_confirm">Importera</string>
     <string name="backup_not_backup">Filen är ingen säkerhetskopia från ChapterVoice.</string>
     <string name="backup_import_failed">Kunde inte läsa filen.</string>
+    <string name="setting_strip_watermarks">Ta bort sajters vattenmärken</string>
+    <string name="setting_strip_watermarks_hint">◆ Novelight ◆ (Only on Novelight), \"Read the latest chapters at …\" mitt i texten</string>
 </resources>

@@ -107,6 +107,11 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean("repair_letters", false)
         set(value) = prefs.edit().putBoolean("repair_letters", value).apply()
 
+    /** Leave out sites' marks inside the story ("◆ Novelight ◆ (Only on Novelight)"). */
+    var stripWatermarks: Boolean
+        get() = prefs.getBoolean("strip_watermarks", true)
+        set(value) = prefs.edit().putBoolean("strip_watermarks", value).apply()
+
     var apostropheRule: Boolean
         get() = prefs.getBoolean("apostrophe_rule", true)
         set(value) = prefs.edit().putBoolean("apostrophe_rule", value).apply()

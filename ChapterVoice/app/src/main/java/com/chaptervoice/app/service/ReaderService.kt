@@ -49,6 +49,7 @@ import com.chaptervoice.app.core.ChapterParser
 import com.chaptervoice.app.core.TextChunker
 import com.chaptervoice.app.core.TextCleaner
 import com.chaptervoice.app.core.TenseFixer
+import com.chaptervoice.app.core.Watermarks
 import com.chaptervoice.app.core.RemovedLetters
 import com.chaptervoice.app.data.BookStore
 import com.chaptervoice.app.data.BookmarkStore
@@ -837,6 +838,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
             raw = RemovedLetters.fix(raw, TextCleaner.dictionary?.let { d -> { w: String -> d.isWord(w) } })
         }
         if (settings.rulesActive(bookKey) && settings.skipNotes) raw = AuthorNotes.strip(raw)
+        if (settings.rulesActive(bookKey) && settings.stripWatermarks) raw = Watermarks.strip(raw)
         if (settings.rulesActive(bookKey) && english) {
             if (settings.apostropheRule) {
                 raw = Contractions.fixMissingPossessives(raw.map { Contractions.fixMissingApostrophes(it) })
