@@ -380,16 +380,30 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
                 showError(getString(R.string.error_no_text))
                 return@launch
             }
-            if (previous != null && html == null &&
-                (loaded.url == previous.url || loaded.textFingerprint == previous.textFingerprint)
-            ) {
+            fun sameAsPrevious(c: Chapter) = previous != null &&
+                (c.url == previous.url || c.textFingerprint == previous.textFingerprint)
+            var current = loaded
+            if (html == null && sameAsPrevious(current)) {
+                // A copy saved ahead of time while the chapter was not out yet (the site sent
+                // back the chapter before it) would hide the chapter for good: ask the site again.
+                val store = OfflineStore.get(this@ReaderService)
+                if (store.get(url) != null) {
+                    store.remove(url)
+                    fetch(url, referrer = previous?.url).getOrNull()
+                        ?.takeIf { it.paragraphs.isNotEmpty() }
+                        ?.let { current = it }
+                }
+            }
+            if (html == null && sameAsPrevious(current)) {
                 // The site redirected back to the same page or to an index: the novel has ended.
-                markCaughtUp(previous)
+                markCaughtUp(previous!!)
                 finish(getString(R.string.message_no_more_chapters))
+                // Play asks the site for the next chapter again, it may be out by then.
+                chapterDone = true
                 return@launch
             }
             failedUrl = null
-            start(loaded, begin)
+            start(current, begin)
         }
     }
 
@@ -473,7 +487,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         updateMetadata(loaded, null)
         prefetchNext(loaded)
         val next = loaded.nextUrl
-        if (next != null && settings.preloadCount > 0 && !LocalBookParser.isLocal(next)) DownloadWorker.preload(this, next, settings.preloadCount)
+        if (next != null && settings.preloadCount > 0 && !LocalBookParser.isLocal(next)) DownloadWorker.preload(this, next, settings.preloadCount, from = loaded.url)
         val key = requestedUrl ?: loaded.url
         log.chapterStarted(BookKey.of(loaded.url) ?: key, key, loaded.title, automatic = autoAdvance, index = index, total = pieces.size)
         autoAdvance = false

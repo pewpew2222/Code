@@ -36,6 +36,8 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val start = inputData.getString(KEY_URL) ?: return Result.failure()
         val count = inputData.getInt(KEY_COUNT, 5).coerceIn(1, 200)
         val visible = inputData.getBoolean(KEY_VISIBLE, false)
+        /** The chapter being read, before the first one fetched here. */
+        val from = inputData.getString(KEY_FROM)
 
         val settings = AppSettings(applicationContext)
         val store = OfflineStore.get(applicationContext)
@@ -62,8 +64,18 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 error = applicationContext.getString(R.string.error_no_text)
                 break
             }
-            // Redirected back to the same page or an index: the novel has ended.
-            if (previous != null && (chapter.url == previous.url || chapter.textFingerprint == previous.textFingerprint)) break
+            // Redirected back to the same page or an index: the novel has ended (for now).
+            // Never kept under the next chapter's address, or it would hide that chapter
+            // once it comes out.
+            val sameAsBefore = if (previous != null) {
+                chapter.url == previous.url || chapter.textFingerprint == previous.textFingerprint
+            } else {
+                from != null && BookmarkStore.sameUrl(chapter.url, from)
+            }
+            if (sameAsBefore) {
+                if (cached != null) store.remove(requested)
+                break
+            }
             if (cached == null) store.put(requested, chapter)
 
             done++
@@ -110,6 +122,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         const val KEY_URL = "url"
         const val KEY_COUNT = "count"
         const val KEY_VISIBLE = "visible"
+        const val KEY_FROM = "from"
         const val KEY_DONE = "done"
         const val KEY_TITLE = "title"
         const val KEY_ERROR = "error"
@@ -132,11 +145,11 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         }
 
         /** Keeps the next [count] chapters saved while reading (quietly, no notification). */
-        fun preload(context: Context, nextUrl: String, count: Int) {
+        fun preload(context: Context, nextUrl: String, count: Int, from: String? = null) {
             if (com.chaptervoice.app.core.LocalBookParser.isLocal(nextUrl)) return
             val request = OneTimeWorkRequestBuilder<DownloadWorker>()
                 .setConstraints(constraints)
-                .setInputData(workDataOf(KEY_URL to nextUrl, KEY_COUNT to count, KEY_VISIBLE to false))
+                .setInputData(workDataOf(KEY_URL to nextUrl, KEY_COUNT to count, KEY_VISIBLE to false, KEY_FROM to from))
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(WORK_PRELOAD, ExistingWorkPolicy.REPLACE, request)
         }
