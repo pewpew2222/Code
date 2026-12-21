@@ -1096,25 +1096,9 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         return AudioManagerCompat.requestAudioFocus(audioManager, request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
     }
 
-    /**
-     * Nothing read aloud can be heard: the media volume is all the way down, or Do not
-     * disturb (often turned on by a bedtime mode) silences media sound.
-     */
-    private fun mediaMuted(): Boolean {
-        if (audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) == 0 || audioManager.isStreamMute(AudioManager.STREAM_MUSIC)) return true
-        return runCatching {
-            val notifications = getSystemService(NotificationManager::class.java)
-            when (notifications.currentInterruptionFilter) {
-                NotificationManager.INTERRUPTION_FILTER_NONE -> true
-                NotificationManager.INTERRUPTION_FILTER_PRIORITY -> {
-                    val policy = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) notifications.consolidatedNotificationPolicy else notifications.notificationPolicy
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
-                        policy.priorityCategories and NotificationManager.Policy.PRIORITY_CATEGORY_MEDIA == 0
-                }
-                else -> false
-            }
-        }.getOrDefault(false)
-    }
+    /** The media volume is turned all the way down: nothing read aloud can be heard. */
+    private fun mediaMuted(): Boolean =
+        audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) == 0 || audioManager.isStreamMute(AudioManager.STREAM_MUSIC)
 
     /** A phone or video call is ringing or going on: then reading always pauses. */
     private fun inCall(): Boolean = audioManager.mode in setOf(
