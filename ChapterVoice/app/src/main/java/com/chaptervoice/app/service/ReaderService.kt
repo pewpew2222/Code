@@ -419,13 +419,20 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
                 // back the chapter before it) would hide the chapter for good: ask the site again.
                 val store = OfflineStore.get(this@ReaderService)
                 if (store.get(url) != null) {
+                    ev("saved copy of ${url.takeLast(60)} is the chapter before: asking the site again")
                     store.remove(url)
-                    fetch(url, referrer = previous?.url).getOrNull()
-                        ?.takeIf { it.paragraphs.isNotEmpty() }
-                        ?.let { current = it }
+                    val again = fetch(url, referrer = previous?.url)
+                    val fresh = again.getOrElse { error ->
+                        // The site did not answer: that says nothing about whether the chapter exists.
+                        failedUrl = url
+                        showError(describe(error))
+                        return@launch
+                    }
+                    if (fresh.paragraphs.isNotEmpty()) current = fresh
                 }
             }
             if (html == null && sameAsPrevious(current)) {
+                ev("no more chapters: asked ${url.takeLast(60)}, got ${current.url.takeLast(60)} '${current.title.take(40)}' sameText=${current.textFingerprint == previous?.textFingerprint}")
                 // The site redirected back to the same page or to an index: the novel has ended.
                 markCaughtUp(previous!!)
                 finish(getString(R.string.message_no_more_chapters))
