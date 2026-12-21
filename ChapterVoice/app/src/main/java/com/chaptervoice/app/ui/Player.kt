@@ -111,8 +111,8 @@ internal fun MiniPlayer(state: ReaderUiState, onOpen: () -> Unit) {
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (state.status == ReaderStatus.ERROR) {
-                    // The chapter could not be loaded: load it again.
+                if (state.status == ReaderStatus.ERROR || state.status == ReaderStatus.LOADING) {
+                    // The chapter could not be loaded, or is taking long: load it again.
                     IconButton(
                         onClick = { ReaderService.send(context, ReaderService.ACTION_RETRY) },
                         modifier = Modifier.size(42.dp),
@@ -364,11 +364,15 @@ internal fun NowPlayingScreen(
                 BigControl(R.drawable.ic_skip_previous, R.string.action_restart_chapter) { command(ReaderService.ACTION_RESTART_CHAPTER) }
                 BigControl(R.drawable.ic_rewind, R.string.action_prev_paragraph) { command(ReaderService.ACTION_PREV_PARAGRAPH) }
                 FilledIconButton(
-                    onClick = { command(ReaderService.ACTION_TOGGLE) },
-                    enabled = state.status != ReaderStatus.LOADING,
+                    onClick = { command(if (state.status == ReaderStatus.LOADING) ReaderService.ACTION_RETRY else ReaderService.ACTION_TOGGLE) },
                     modifier = Modifier.size(64.dp),
                 ) {
-                    PlayPauseIcon(playing, stringResource(if (playing) R.string.action_pause else R.string.action_play), 30.dp)
+                    if (state.status == ReaderStatus.LOADING) {
+                        // Taking long: load the chapter again.
+                        Icon(painterResource(R.drawable.ic_refresh), contentDescription = stringResource(R.string.action_retry), modifier = Modifier.size(30.dp))
+                    } else {
+                        PlayPauseIcon(playing, stringResource(if (playing) R.string.action_pause else R.string.action_play), 30.dp)
+                    }
                 }
                 BigControl(R.drawable.ic_fast_forward, R.string.action_next_paragraph) { command(ReaderService.ACTION_NEXT_PARAGRAPH) }
                 BigControl(R.drawable.ic_skip_next, R.string.action_next_chapter) { command(ReaderService.ACTION_NEXT_CHAPTER) }

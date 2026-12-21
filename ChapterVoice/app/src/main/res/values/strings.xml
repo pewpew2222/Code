@@ -352,4 +352,5 @@
     <string name="event_log_share">Dela</string>
     <string name="event_log_copy">Kopiera</string>
     <string name="event_log_copied">Loggen kopierades</string>
+    <string name="error_load_timeout">Kapitlet tog för lång tid att hämta. Tryck på ↻ för att försöka igen.</string>
 </resources>

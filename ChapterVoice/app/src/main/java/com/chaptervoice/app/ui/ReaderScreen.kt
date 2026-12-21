@@ -368,8 +368,10 @@ fun ReaderScreen(
             }
         }
 
-        // Read the page on screen, unless it is the one already being read.
-        val readingThisPage = state.status != ReaderStatus.IDLE && state.chapterUrl != null &&
+        // Read the page on screen, unless it is the one already being read. While the
+        // reader is loading, stuck or failed, the button stays: reading the page on screen
+        // sets the reader going again.
+        val readingThisPage = (state.status == ReaderStatus.PLAYING || state.status == ReaderStatus.PAUSED) && state.chapterUrl != null &&
             BookmarkStore.sameUrl(state.chapterUrl.orEmpty(), active.url)
         if (overlay == Overlay.NONE && active.url.isNotEmpty() && !readingThisPage) {
             Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {

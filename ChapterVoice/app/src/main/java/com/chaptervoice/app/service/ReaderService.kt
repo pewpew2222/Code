@@ -436,9 +436,23 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
             failedUrl = null
             start(current, begin)
         }
+        // A site that never answers (or a fetch stuck after the phone slept) must not leave
+        // the player loading for ever: give up, so play / retry can try again.
+        val job = loadJob
+        scope.launch {
+            delay(LOAD_TIMEOUT_MS)
+            if (loadJob === job && job?.isActive == true) {
+                job.cancel()
+                ev("load took too long, given up")
+                failedUrl = url
+                showError(getString(R.string.error_load_timeout))
+            }
+        }
     }
 
     /** Errors that often go away by themselves: no network yet, a slow or busy site. */
+    private val LOAD_TIMEOUT_MS = 70_000L
+
     private fun isTransient(error: Throwable?): Boolean = when (error) {
         is HttpStatusException -> error.statusCode == 429 || error.statusCode >= 500
         is java.net.UnknownHostException, is java.net.SocketTimeoutException, is java.net.ConnectException -> true
@@ -458,7 +472,8 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     private fun retry() {
         ev("retry")
         val shown = ReaderState.state.value.chapterUrl?.let { BookKey.of(it) }?.let { BookStore.get(this).get(it) }
-        val url = failedUrl ?: shown?.lastChapterUrl ?: requestedUrl
+        val loadingUrl = ReaderState.state.value.takeIf { it.status == ReaderStatus.LOADING }?.chapterUrl
+        val url = failedUrl ?: loadingUrl ?: shown?.lastChapterUrl ?: requestedUrl
         failedUrl = null
         if (url == null) {
             resumeLast()
