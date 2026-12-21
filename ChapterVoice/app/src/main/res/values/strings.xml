@@ -346,4 +346,10 @@
     <string name="backup_import_failed">Kunde inte läsa filen.</string>
     <string name="setting_strip_watermarks">Ta bort sajters vattenmärken</string>
     <string name="setting_strip_watermarks_hint">◆ Novelight ◆ (Only on Novelight), \"Read the latest chapters at …\" mitt i texten</string>
+    <string name="event_log">Händelselogg</string>
+    <string name="event_log_hint">Varje start, paus och stopp och vad som orsakade den</string>
+    <string name="event_log_empty">Inget loggat än.</string>
+    <string name="event_log_share">Dela</string>
+    <string name="event_log_copy">Kopiera</string>
+    <string name="event_log_copied">Loggen kopierades</string>
 </resources>

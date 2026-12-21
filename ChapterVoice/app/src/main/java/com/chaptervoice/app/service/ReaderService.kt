@@ -39,6 +39,7 @@ import com.chaptervoice.app.core.BookKey
 import com.chaptervoice.app.core.BookNames
 import com.chaptervoice.app.core.CoverFinder
 import com.chaptervoice.app.core.Chapter
+import com.chaptervoice.app.core.ChapterLocator
 import com.chaptervoice.app.core.ChapterFetcher
 import com.chaptervoice.app.core.AuthorNotes
 import com.chaptervoice.app.core.Contractions
@@ -59,6 +60,7 @@ import com.chaptervoice.app.data.QuickSites
 import com.chaptervoice.app.data.SiteSwitch
 import com.chaptervoice.app.core.ParagraphMatch
 import com.chaptervoice.app.data.DownloadWorker
+import com.chaptervoice.app.data.EventLog
 import com.chaptervoice.app.data.OfflineStore
 import com.chaptervoice.app.data.ReadingPositions
 import com.chaptervoice.app.data.UpdateChecker
@@ -162,7 +164,10 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     /** Unlocking the phone counts as a sign the user is awake. */
     private val unlockReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_USER_PRESENT) userTouched()
+            if (intent.action == Intent.ACTION_USER_PRESENT) {
+                ev("phone unlocked")
+                userTouched()
+            }
         }
     }
 
@@ -178,7 +183,10 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
 
     private val noisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) pause()
+            if (intent.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
+                ev("headphones unplugged -> pause")
+                pause()
+            }
         }
     }
 
@@ -186,6 +194,8 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
 
     override fun onCreate() {
         super.onCreate()
+        EventLog.init(this)
+        EventLog.add("reader service created")
         settings = AppSettings(this)
         log = ListeningLog.get(this)
         ContextCompat.registerReceiver(this, unlockReceiver, IntentFilter(Intent.ACTION_USER_PRESENT), ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -210,14 +220,24 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         createChannel()
         mediaSession = MediaSessionCompat(this, "ChapterVoice").apply {
             setCallback(object : MediaSessionCompat.Callback() {
+                override fun onMediaButtonEvent(mediaButtonEvent: Intent): Boolean {
+                    val key = if (Build.VERSION.SDK_INT >= 33) {
+                        mediaButtonEvent.getParcelableExtra(Intent.EXTRA_KEY_EVENT, android.view.KeyEvent::class.java)
+                    } else {
+                        @Suppress("DEPRECATION") mediaButtonEvent.getParcelableExtra(Intent.EXTRA_KEY_EVENT)
+                    }
+                    if (key?.action == android.view.KeyEvent.ACTION_DOWN) ev("media button ${android.view.KeyEvent.keyCodeToString(key.keyCode)}")
+                    return super.onMediaButtonEvent(mediaButtonEvent)
+                }
                 override fun onPlay() {
+                    ev("session: play (media player, watch or headphones)")
                     userTouched()
                     if (failedUrl != null) retry() else if (chapter == null && loadJob?.isActive != true) resumeLast() else resume()
                 }
-                override fun onPause() { userTouched(); pause() }
-                override fun onStop() { userTouched(); stopReading() }
-                override fun onSkipToNext() { userTouched(); nextChapter() }
-                override fun onSkipToPrevious() { userTouched(); restartChapter() }
+                override fun onPause() { ev("session: pause (media player, watch or headphones)"); userTouched(); pause() }
+                override fun onStop() { ev("session: stop"); userTouched(); stopReading() }
+                override fun onSkipToNext() { ev("session: next"); userTouched(); nextChapter() }
+                override fun onSkipToPrevious() { ev("session: previous"); userTouched(); restartChapter() }
                 override fun onFastForward() { userTouched(); skipParagraph(1) }
                 override fun onRewind() { userTouched(); skipParagraph(-1) }
             })
@@ -261,16 +281,17 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
 
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String) {
-                scope.launch { onPieceDone(utteranceId) }
+                scope.launch { ev("tts error on $utteranceId"); onPieceDone(utteranceId) }
             }
 
             override fun onError(utteranceId: String, errorCode: Int) {
-                scope.launch { onPieceDone(utteranceId) }
+                scope.launch { ev("tts error $errorCode on $utteranceId"); onPieceDone(utteranceId) }
             }
         })
     }
 
     override fun onInit(status: Int) {
+        ev("tts ready status=$status engine=$currentEngine")
         if (status != TextToSpeech.SUCCESS) {
             showError(getString(R.string.error_tts_init))
             return
@@ -288,6 +309,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         goForeground()
+        if (intent?.action != null) ev("command ${intent.action?.substringAfterLast('.')}")
         if (intent?.action != null) userTouched()
         when (intent?.action) {
             ACTION_PLAY_URL -> intent.getStringExtra(EXTRA_URL)?.let { url ->
@@ -324,6 +346,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        ev("reader service destroyed")
         generation++
         scope.cancel()
         runCatching { unregisterReceiver(unlockReceiver) }
@@ -344,6 +367,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     // ---------------------------------------------------------------- loading chapters
 
     private fun load(url: String, html: String?) {
+        ev("load ${url.takeLast(60)} page=${html != null} auto=$autoAdvance")
         generation++
         tts.stop()
         playing = false
@@ -432,6 +456,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
      * library has it: its last chapter, at the saved paragraph.
      */
     private fun retry() {
+        ev("retry")
         val shown = ReaderState.state.value.chapterUrl?.let { BookKey.of(it) }?.let { BookStore.get(this).get(it) }
         val url = failedUrl ?: shown?.lastChapterUrl ?: requestedUrl
         failedUrl = null
@@ -501,15 +526,18 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         if (pausedWhileLoading) {
             pausedWhileLoading = false
             holdAfterLoad = false
+            ev("loaded, stays paused (paused while loading)")
             publishState(ReaderStatus.PAUSED)
             return
         }
         if (holdAfterLoad) {
+            ev("loaded, held by sleep timer")
             // The sleep timer ran out on the way here.
             holdAfterLoad = false
             publishState(ReaderStatus.PAUSED, getString(R.string.message_sleep_timer))
             return
         }
+        ev("loaded, reading starts")
         resume()
     }
 
@@ -564,6 +592,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     private var chapterDone = false
 
     private fun resume() {
+        ev("resume")
         if (loadJob?.isActive == true) {
             // Play while the next chapter loads: it starts as soon as it is there.
             pausedWhileLoading = false
@@ -579,7 +608,10 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
                 return
             }
         }
-        if (!requestFocus()) return
+        if (!requestFocus()) {
+            ev("resume refused: no audio focus")
+            return
+        }
         playing = true
         silentAudio.start()
         if (sleepJob?.isActive != true) armSleepTimer()
@@ -589,6 +621,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun pause() {
+        ev("pause")
         if (!playing) {
             // Between two chapters nothing is being read, but the next one would start
             // reading on its own once loaded.
@@ -675,6 +708,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun onChapterFinished() {
+        ev("chapter read to the end, chaptersRead=${chaptersRead + 1} limit=${settings.chapterLimit} auto=${settings.autoContinue}")
         chaptersRead++
         log.chapterFinished(requestedUrl ?: chapter?.url ?: "")
         listOfNotNull(requestedUrl, chapter?.url).forEach { ReadingPositions.get(this).remove(it) }
@@ -741,6 +775,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
             delay(ms)
             sleepJob = null
             sleepEndsAt = 0L
+            ev("sleep timer ran out")
             if (playing) {
                 pause()
                 publishState(ReaderStatus.PAUSED, getString(R.string.message_sleep_timer))
@@ -765,6 +800,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun nextChapter() {
+        ev("next chapter")
         val current = chapter ?: return
         val next = current.nextUrl
         if (next == null) {
@@ -815,6 +851,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun restartChapter() {
+        ev("restart chapter")
         if (pieces.isEmpty()) return
         chapterDone = false
         // Already at the start: back to the previous chapter.
@@ -864,6 +901,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
                 index = index.coerceIn(0, pieces.lastIndex)
             }
         }
+        ev("settings changed")
         if (playing) {
             speakFrom(index)
         } else if (chapter != null) {
@@ -946,6 +984,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
 
     /** Stops after the current chapter but keeps the notification so the user can continue. */
     private fun finish(message: String) {
+        ev("stopped: $message")
         cancelSleepTimer()
         playing = false
         silentAudio.stop()
@@ -959,6 +998,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
 
     /** Reads on in the book read most recently, where it stopped (from a media button). */
     private fun resumeLast() {
+        ev("resume last book")
         val url = BookStore.get(this).items.value.firstOrNull()?.lastChapterUrl
         if (url == null) {
             stopReading()
@@ -969,6 +1009,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun stopReading() {
+        ev("stop (reader closes)")
         failedUrl = null
         cancelSleepTimer()
         holdAfterLoad = false
@@ -991,6 +1032,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun showError(message: String) {
+        ev("error: $message")
         cancelSleepTimer()
         playing = false
         silentAudio.stop()
@@ -1070,6 +1112,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
                     .build(),
             )
             .setOnAudioFocusChangeListener { change ->
+                ev("audio focus change=$change keepReading=${settings.keepReadingOverOtherAudio} inCall=${inCall()} mode=${audioManager.mode}")
                 if (change != AudioManager.AUDIOFOCUS_GAIN && settings.keepReadingOverOtherAudio && !inCall()) {
                     // Another app's sound (often a muted video ad) is not a reason to stop.
                     // The focus is not taken back: that would pause music the user started.
@@ -1094,6 +1137,16 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
             .build()
             .also { focusRequest = it }
         return AudioManagerCompat.requestAudioFocus(audioManager, request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+    }
+
+    /** One line in the event log, with what the reader is doing right now. */
+    private fun ev(what: String) {
+        val vol = runCatching { audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) }.getOrDefault(-1)
+        val ch = chapter?.let { c -> ChapterLocator.numberOf(c.title, c.url)?.let { "ch$it" } ?: c.title.take(30) } ?: "-"
+        EventLog.add(
+            "$what | playing=$playing status=${ReaderState.state.value.status} $ch ${index + 1}/${pieces.size} " +
+                "loading=${loadJob?.isActive == true} vol=$vol",
+        )
     }
 
     /** The media volume is turned all the way down: nothing read aloud can be heard. */

@@ -20,6 +20,8 @@ class MediaButtons : BroadcastReceiver() {
             @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT)
         } ?: return
         if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount > 0) return
+        com.chaptervoice.app.data.EventLog.init(context)
+        com.chaptervoice.app.data.EventLog.add("media button while reader stopped: ${KeyEvent.keyCodeToString(event.keyCode)}")
         if (!isPlayKey(event.keyCode)) return
         // Starting the reader from the background is allowed for media buttons; if the
         // phone refuses anyway, the press is simply ignored instead of crashing.

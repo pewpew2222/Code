@@ -8,5 +8,6 @@ class ChapterVoiceApp : Application() {
         // An imported backup goes in place before anything reads the app's data.
         Backup.applyPending(this)
         super.onCreate()
+        com.chaptervoice.app.data.EventLog.init(this)
     }
 }
