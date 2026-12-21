@@ -441,6 +441,8 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
                 return@launch
             }
             failedUrl = null
+            // Loaded: from here on nothing is loading any more (play and pause act on the chapter).
+            if (loadJob === coroutineContext[Job]) loadJob = null
             start(current, begin)
         }
         // A site that never answers (or a fetch stuck after the phone slept) must not leave
