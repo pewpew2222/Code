@@ -302,6 +302,7 @@
     <string name="sleep_by_time_hint">Pausar så här länge efter ditt senaste tryck – i appen, i notisen eller på hörlurarna. Varje tryck startar om tiden.</string>
     <string name="sleep_by_chapters">Efter kapitel</string>
     <string name="sleep_by_chapters_hint">Räknas också från ditt senaste tryck, så när du startar igen får du hela antalet kapitel på nytt.</string>
+    <string name="message_muted">Ljudet var avstängt, så uppläsningen stannade efter kapitlet.</string>
     <string name="message_sleep_timer">Sömntimern pausade uppläsningen.</string>
     <string name="when_today">idag %1$s</string>
     <string name="when_yesterday">igår %1$s</string>

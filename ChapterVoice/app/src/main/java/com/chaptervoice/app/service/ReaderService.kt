@@ -156,6 +156,8 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
 
     /** The sleep timer ran out while the next chapter was loading: do not start it. */
     private var holdAfterLoad = false
+    /** Pause was pressed while the next chapter was loading: it stays paused once loaded. */
+    private var pausedWhileLoading = false
 
     /** Unlocking the phone counts as a sign the user is awake. */
     private val unlockReceiver = object : BroadcastReceiver() {
@@ -297,7 +299,11 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
                 chaptersRead = 0
                 whenTtsReady { load(url, html) }
             }
-            ACTION_TOGGLE -> if (playing) pause() else playOrRetry()
+            ACTION_TOGGLE -> when {
+                playing -> pause()
+                loadJob?.isActive == true -> if (pausedWhileLoading) resume() else pause()
+                else -> playOrRetry()
+            }
             ACTION_RETRY -> retry()
             ACTION_RESUME_LAST -> if (failedUrl != null) retry() else if (chapter == null && loadJob?.isActive != true) resumeLast() else if (!playing) resume()
             ACTION_NEXT_PARAGRAPH -> skipParagraph(1)
@@ -344,6 +350,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         loadJob?.cancel()
         settings.lastUrl = url
         requestedUrl = url
+        pausedWhileLoading = false
         ReaderState.update {
             it.copy(status = ReaderStatus.LOADING, chapterUrl = url, message = null, currentText = "")
         }
@@ -491,6 +498,12 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         val key = requestedUrl ?: loaded.url
         log.chapterStarted(BookKey.of(loaded.url) ?: key, key, loaded.title, automatic = autoAdvance, index = index, total = pieces.size)
         autoAdvance = false
+        if (pausedWhileLoading) {
+            pausedWhileLoading = false
+            holdAfterLoad = false
+            publishState(ReaderStatus.PAUSED)
+            return
+        }
         if (holdAfterLoad) {
             // The sleep timer ran out on the way here.
             holdAfterLoad = false
@@ -551,6 +564,13 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     private var chapterDone = false
 
     private fun resume() {
+        if (loadJob?.isActive == true) {
+            // Play while the next chapter loads: it starts as soon as it is there.
+            pausedWhileLoading = false
+            holdAfterLoad = false
+            publishState(ReaderStatus.LOADING)
+            return
+        }
         if (chapter == null || pieces.isEmpty()) return
         if (chapterDone) {
             chapterDone = false
@@ -569,7 +589,16 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun pause() {
-        if (!playing) return
+        if (!playing) {
+            // Between two chapters nothing is being read, but the next one would start
+            // reading on its own once loaded.
+            if (loadJob?.isActive == true && !pausedWhileLoading) {
+                pausedWhileLoading = true
+                cancelSleepTimer()
+                publishState(ReaderStatus.PAUSED)
+            }
+            return
+        }
         cancelSleepTimer()
         playing = false
         silentAudio.stop()
@@ -661,6 +690,11 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
             }
             limit in 1..chaptersRead -> {
                 finish(getString(R.string.message_limit_reached, chaptersRead))
+                chapterDone = true
+            }
+            mediaMuted() -> {
+                // Nothing can be heard: going on would only read the book on in silence.
+                finish(getString(R.string.message_muted))
                 chapterDone = true
             }
             else -> {
@@ -938,6 +972,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         failedUrl = null
         cancelSleepTimer()
         holdAfterLoad = false
+        pausedWhileLoading = false
         playing = false
         silentAudio.stop()
         generation++
@@ -1060,6 +1095,10 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
             .also { focusRequest = it }
         return AudioManagerCompat.requestAudioFocus(audioManager, request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
     }
+
+    /** The media volume is turned all the way down. */
+    private fun mediaMuted(): Boolean =
+        audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) == 0 || audioManager.isStreamMute(AudioManager.STREAM_MUSIC)
 
     /** A phone or video call is ringing or going on: then reading always pauses. */
     private fun inCall(): Boolean = audioManager.mode in setOf(
