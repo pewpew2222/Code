@@ -44,6 +44,19 @@ class WatermarksTest {
     }
 
     @Test
+    fun aNameSpelledOutLetterByLetterGoes() {
+        assertEquals(
+            listOf("\u201cDoes that mean\u2026 you know nothing about it?\u201d", "He read n o v e l s."),
+            Watermarks.strip(listOf(
+                "\u201cDoes [N O V E L I G H T] that mean\u2026 you know nothing about it?\u201d",
+                "He read n o v e l s.",
+            )),
+        )
+        assertEquals(listOf("She nodded."), Watermarks.strip(listOf("She n.o.v.e.l.i.g.h.t nodded.")))
+        assertEquals(listOf("The sign said H E L L O W O R L D."), Watermarks.strip(listOf("The sign said H E L L O W O R L D.")))
+    }
+
+    @Test
     fun theStoryStaysAsWritten() {
         val story = listOf(
             "She read the letter on the table and frowned.",

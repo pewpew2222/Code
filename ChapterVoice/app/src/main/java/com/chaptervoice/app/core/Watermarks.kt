@@ -55,6 +55,14 @@ object Watermarks {
     /** One word, maybe with hyphens or dots: "Novelight", "WTR-LAB", "novelight.com". */
     private val SITE_TOKEN = Regex("(?<![\\p{L}\\p{N}])[\\p{L}\\p{N}]+(?:[-.][\\p{L}\\p{N}]+)*(?![\\p{L}\\p{N}])")
 
+    /** A name spelled out letter by letter: "N O V E L I G H T", "n.o.v.e.l.i.g.h.t". */
+    private val SPACED_TOKEN = Regex("(?<![\\p{L}\\p{N}])[\\p{L}\\p{N}](?:[ ._*·-]{1,2}[\\p{L}\\p{N}]){3,}(?![\\p{L}\\p{N}])")
+
+    private fun spacedName(spelled: String, known: Set<String>): Boolean {
+        val letters = spelled.lowercase().filter { it.isLetterOrDigit() }
+        return letters.length >= 5 && (letters in known || letters.removeSuffix("com").removeSuffix("net").removeSuffix("org") in known)
+    }
+
     /** What a removed name leaves behind: "( )", "[ ]", "◆ ◆". */
     private val EMPTY_LEFTOVER = Regex("[(\\[]\\s*[)\\]]|[$MARKS]\\s*[$MARKS]")
 
@@ -89,7 +97,8 @@ object Watermarks {
         text = SITE_SENTENCE.replace(text) { m -> if (namesSite(m.value, known) && !hasDialogue(m.value)) "" else m.value }
         // A site's own name is never a word of the story: it goes wherever it stands,
         // with the marks or brackets it leaves empty.
-        val withoutNames = SITE_TOKEN.replace(text) { m -> if (squeeze(m.value).let { it.length >= 5 && it in known }) " " else m.value }
+        val withoutSpaced = SPACED_TOKEN.replace(text) { m -> if (spacedName(m.value, known)) " " else m.value }
+        val withoutNames = SITE_TOKEN.replace(withoutSpaced) { m -> if (squeeze(m.value).let { it.length >= 5 && it in known }) " " else m.value }
         if (withoutNames != text) text = EMPTY_LEFTOVER.replace(withoutNames, " ")
         if (text == paragraph) return paragraph
         return text.replace(Regex("[ \\t]{2,}"), " ").replace(Regex(" +([,.;:!?…])"), "$1").trim()
