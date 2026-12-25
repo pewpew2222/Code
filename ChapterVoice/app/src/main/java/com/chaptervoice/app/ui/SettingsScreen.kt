@@ -50,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
@@ -485,7 +486,7 @@ private fun TextRulesGroup(settings: AppSettings, onChanged: () -> Unit) {
 
 /** Rules for one book, and its own on/off switch, in a bottom sheet. */
 @Composable
-internal fun BookRulesDialog(settings: AppSettings, bookKey: String, onChanged: () -> Unit, onDismiss: () -> Unit) {
+internal fun BookRulesDialog(settings: AppSettings, bookKey: String, onChanged: () -> Unit, onDismiss: () -> Unit, prefill: String? = null) {
     var rules by remember(bookKey) { mutableStateOf(settings.bookRules(bookKey)) }
     val switches by AppSettings.rulesSwitches.collectAsState()
     val bookOn = remember(switches, bookKey) { settings.bookRulesEnabled(bookKey) }
@@ -501,7 +502,7 @@ internal fun BookRulesDialog(settings: AppSettings, bookKey: String, onChanged: 
             SwitchRow(stringResource(R.string.rules_book), checked = bookOn) { settings.setBookRulesEnabled(bookKey, it); onChanged() }
         }
         Spacer(Modifier.height(12.dp))
-        RuleEditor(rules) { newRules ->
+        RuleEditor(rules, initialFrom = prefill.orEmpty()) { newRules ->
             rules = newRules
             settings.setBookRules(bookKey, newRules)
             onChanged()
@@ -511,8 +512,8 @@ internal fun BookRulesDialog(settings: AppSettings, bookKey: String, onChanged: 
 
 /** "from → to" rules as cards with a remove button, and fields to add one. */
 @Composable
-private fun RuleEditor(rules: List<Replacement>, onRulesChange: (List<Replacement>) -> Unit) {
-    var from by remember { mutableStateOf("") }
+private fun RuleEditor(rules: List<Replacement>, initialFrom: String = "", onRulesChange: (List<Replacement>) -> Unit) {
+    var from by remember(initialFrom) { mutableStateOf(initialFrom) }
     var to by remember { mutableStateOf("") }
     var partial by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -522,7 +523,13 @@ private fun RuleEditor(rules: List<Replacement>, onRulesChange: (List<Replacemen
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(rule.from, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Text("→", color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 8.dp))
-                        Text(rule.to, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(
+                            rule.to.ifEmpty { stringResource(R.string.rule_removed) },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            color = if (rule.to.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
+                            modifier = Modifier.weight(1f),
+                        )
                         IconButton(onClick = { onRulesChange(rules - rule) }) {
                             Icon(Icons.Default.Close, contentDescription = stringResource(R.string.delete))
                         }
@@ -538,7 +545,7 @@ private fun RuleEditor(rules: List<Replacement>, onRulesChange: (List<Replacemen
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
-                value = from, onValueChange = { from = it }, singleLine = true,
+                value = from, onValueChange = { from = it }, singleLine = from.length < 60, maxLines = 4,
                 label = { Text(stringResource(R.string.pronunciation_from)) }, modifier = Modifier.weight(1f),
             )
             OutlinedTextField(

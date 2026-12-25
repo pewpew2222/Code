@@ -355,4 +355,13 @@
     <string name="error_load_timeout">Kapitlet tog för lång tid att hämta. Tryck på ↻ för att försöka igen.</string>
     <string name="setting_fix_stutter">Läs stamning som hela ord</string>
     <string name="setting_fix_stutter_hint">\"Y-you\" och \"W…what\" läses som \"you… you\" och \"what… what\" i stället för \"why you\"</string>
+    <string name="paragraph_menu">Stycke</string>
+    <string name="paragraph_copy">Kopiera stycke</string>
+    <string name="paragraph_copied">Stycket kopierades</string>
+    <string name="paragraph_make_rule">Skapa regel i ordlistan</string>
+    <string name="paragraph_make_rule_hint">Öppnar bokens ordlista med stycket ifyllt</string>
+    <string name="paragraph_hide">Dölj stycket i uppläsningen</string>
+    <string name="paragraph_hide_hint">Läggs i bokens ordlista och läses inte upp, inte heller i andra kapitel. Ta bort regeln för att få tillbaka det.</string>
+    <string name="paragraph_hidden_rules_off">Textreglerna är avstängda för boken, så stycket läses ändå upp tills du slår på dem.</string>
+    <string name="rule_removed">(tas bort)</string>
 </resources>

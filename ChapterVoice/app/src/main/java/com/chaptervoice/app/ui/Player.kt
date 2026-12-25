@@ -20,6 +20,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chaptervoice.app.AppSettings
 import com.chaptervoice.app.R
+import com.chaptervoice.app.core.BookKey
 import com.chaptervoice.app.service.ReaderService
 import com.chaptervoice.app.service.ReaderStatus
 import com.chaptervoice.app.service.ReaderUiState
@@ -182,6 +184,7 @@ internal fun NowPlayingScreen(
     onOpenVoiceSettings: () -> Unit,
     onBookRules: () -> Unit,
     onSwitchSite: () -> Unit = {},
+    onRuleFromText: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val playing = state.status == ReaderStatus.PLAYING
@@ -191,6 +194,17 @@ internal fun NowPlayingScreen(
     var sleepLimit by remember { mutableIntStateOf(settings.chapterLimit) }
     var sleepMinutes by remember { mutableIntStateOf(settings.sleepMinutes) }
     var sheet by remember { mutableStateOf<String?>(null) }
+    var paragraphMenu by remember { mutableStateOf<String?>(null) }
+    paragraphMenu?.let { text ->
+        ParagraphMenu(
+            text = text,
+            bookKey = state.chapterUrl?.let { BookKey.of(it) },
+            settings = settings,
+            onRule = { paragraphMenu = null; onRuleFromText(text) },
+            onHidden = { paragraphMenu = null; settingsChanged() },
+            onDismiss = { paragraphMenu = null },
+        )
+    }
 
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
         Column(
@@ -317,7 +331,11 @@ internal fun NowPlayingScreen(
                             )
                         }
                     }
-                    else -> ChapterText(state, onReadFrom = { ReaderService.seek(context, it) })
+                    else -> ChapterText(
+                        state,
+                        onReadFrom = { ReaderService.seek(context, it) },
+                        onLongPress = { paragraphMenu = it },
+                    )
                 }
             }
 
@@ -476,8 +494,9 @@ internal fun NowPlayingScreen(
  * [FOLLOW_AFTER_IDLE_MS], and a button offers to jump back at once. Tapping a paragraph
  * reads from there.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun ChapterText(state: ReaderUiState, onReadFrom: (Int) -> Unit) {
+private fun ChapterText(state: ReaderUiState, onReadFrom: (Int) -> Unit, onLongPress: (String) -> Unit) {
     val listState = rememberLazyListState()
     val current = (state.position - 1).coerceAtLeast(0)
     /** When the user last touched or flung the text; 0 = following the reader. */
@@ -531,7 +550,11 @@ private fun ChapterText(state: ReaderUiState, onReadFrom: (Int) -> Unit) {
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .background(if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
-                        .clickable(onClickLabel = stringResource(R.string.read_from_here)) { onReadFrom(index) }
+                        .combinedClickable(
+                            onClickLabel = stringResource(R.string.read_from_here),
+                            onLongClickLabel = stringResource(R.string.paragraph_menu),
+                            onLongClick = { onLongPress(text) },
+                        ) { onReadFrom(index) }
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                 ) {
                     Text(
@@ -568,3 +591,49 @@ private fun BigControl(@DrawableRes icon: Int, label: Int, onClick: () -> Unit) 
 
 private fun formatSpeed(speed: Float): String =
     if (speed == speed.roundToInt().toFloat()) "${speed.roundToInt()},0" else "%.1f".format(speed).replace('.', ',')
+
+/** Long press on a paragraph: copy it, make a rule from it, or leave it out when reading. */
+@Composable
+private fun ParagraphMenu(
+    text: String,
+    bookKey: String?,
+    settings: AppSettings,
+    onRule: () -> Unit,
+    onHidden: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    Sheet(stringResource(R.string.paragraph_menu), onDismiss) {
+        Text(
+            text,
+            fontFamily = ReadingFont,
+            maxLines = 6,
+            overflow = TextOverflow.Ellipsis,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(18.dp)) {
+            Column {
+                ValueRow(stringResource(R.string.paragraph_copy), null, onClick = {
+                    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("ChapterVoice", text))
+                    android.widget.Toast.makeText(context, R.string.paragraph_copied, android.widget.Toast.LENGTH_SHORT).show()
+                    onDismiss()
+                })
+                if (bookKey != null) {
+                    RowDivider()
+                    ValueRow(stringResource(R.string.paragraph_make_rule), stringResource(R.string.paragraph_make_rule_hint), onClick = onRule)
+                    RowDivider()
+                    ValueRow(stringResource(R.string.paragraph_hide), stringResource(R.string.paragraph_hide_hint), onClick = {
+                        val rule = com.chaptervoice.app.core.TextCleaner.Replacement(text.trim(), "")
+                        settings.setBookRules(bookKey, settings.bookRules(bookKey).filterNot { it.from.equals(rule.from, ignoreCase = true) } + rule)
+                        if (!settings.rulesActive(bookKey)) {
+                            android.widget.Toast.makeText(context, R.string.paragraph_hidden_rules_off, android.widget.Toast.LENGTH_LONG).show()
+                        }
+                        onHidden()
+                    })
+                }
+            }
+        }
+    }
+}

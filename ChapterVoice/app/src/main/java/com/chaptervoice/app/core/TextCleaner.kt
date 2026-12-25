@@ -180,11 +180,16 @@ object TextCleaner {
                 Regex(pattern, RegexOption.IGNORE_CASE) to it.to
             }
 
+        /** Whole paragraphs to leave out: rules that remove a paragraph's full text. */
+        private val hidden = replacements.filter { it.to.isEmpty() && it.from.isNotBlank() }.map { it.from.trim().lowercase() }.toSet()
+
         fun apply(text: String): String {
             var result = if (numberRule) NUMBER_AFTER_NO.replace(text, "number ") else text
             if (levelRule) result = LEVEL.replace(result, "level ")
             if (uncensor) result = Uncensor.apply(result, dictionary?.let { d -> d::isWord })
             for ((regex, to) in rules) result = regex.replace(result, Regex.escapeReplacement(to))
+            // A paragraph hidden from reading: also when other rules changed it after it was hidden.
+            if (result.trim().lowercase() in hidden) return ""
             return result
         }
 

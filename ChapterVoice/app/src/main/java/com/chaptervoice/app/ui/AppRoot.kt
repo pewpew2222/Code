@@ -85,6 +85,7 @@ fun AppRoot(
     val rulesBookOn = remember(rulesSwitches, readingBook) { readingBook == null || settings.bookRulesEnabled(readingBook) }
     val reading = state.status != ReaderStatus.IDLE
     var bookRulesKey by remember { mutableStateOf<String?>(null) }
+    var bookRulesPrefill by remember { mutableStateOf<String?>(null) }
 
     fun settingsChanged() {
         if (reading) ReaderService.send(context, ReaderService.ACTION_SETTINGS_CHANGED)
@@ -324,11 +325,12 @@ fun AppRoot(
                     },
                     onBookRules = { bookRulesKey = readingBook },
                     onSwitchSite = { readingBook?.let { key -> switchBook = BookStore.get(context).get(key) } },
+                    onRuleFromText = { text -> bookRulesPrefill = text; bookRulesKey = readingBook },
                 )
             }
         }
     }
-    BookRulesFor(settings, bookRulesKey, onChanged = { settingsChanged() }, onDismiss = { bookRulesKey = null })
+    BookRulesFor(settings, bookRulesKey, bookRulesPrefill, onChanged = { settingsChanged() }, onDismiss = { bookRulesKey = null; bookRulesPrefill = null })
     switchBook?.let { book ->
         SwitchSiteScreen(
             book = book,
@@ -352,6 +354,6 @@ fun AppRoot(
 }
 
 @Composable
-private fun BookRulesFor(settings: AppSettings, key: String?, onChanged: () -> Unit, onDismiss: () -> Unit) {
-    if (key != null) BookRulesDialog(settings = settings, bookKey = key, onChanged = onChanged, onDismiss = onDismiss)
+private fun BookRulesFor(settings: AppSettings, key: String?, prefill: String?, onChanged: () -> Unit, onDismiss: () -> Unit) {
+    if (key != null) BookRulesDialog(settings = settings, bookKey = key, onChanged = onChanged, onDismiss = onDismiss, prefill = prefill)
 }
