@@ -373,6 +373,7 @@ private fun TextRulesGroup(settings: AppSettings, onChanged: () -> Unit) {
     var apostropheRule by remember { mutableStateOf(settings.apostropheRule) }
     var repairLetters by remember { mutableStateOf(settings.repairLetters) }
     var stripWatermarks by remember { mutableStateOf(settings.stripWatermarks) }
+    var fixStutter by remember { mutableStateOf(settings.fixStutter) }
     var uncensorRule by remember { mutableStateOf(settings.uncensorRule) }
     var skipNotes by remember { mutableStateOf(settings.skipNotes) }
     var expandContractions by remember { mutableStateOf(settings.expandContractions) }
@@ -420,6 +421,12 @@ private fun TextRulesGroup(settings: AppSettings, onChanged: () -> Unit) {
         SwitchRow(stringResource(R.string.setting_strip_watermarks), stringResource(R.string.setting_strip_watermarks_hint), checked = stripWatermarks) {
             stripWatermarks = it
             settings.stripWatermarks = it
+            onChanged()
+        }
+        RowDivider()
+        SwitchRow(stringResource(R.string.setting_fix_stutter), stringResource(R.string.setting_fix_stutter_hint), checked = fixStutter) {
+            fixStutter = it
+            settings.fixStutter = it
             onChanged()
         }
         RowDivider()

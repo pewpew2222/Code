@@ -353,4 +353,6 @@
     <string name="event_log_copy">Kopiera</string>
     <string name="event_log_copied">Loggen kopierades</string>
     <string name="error_load_timeout">Kapitlet tog för lång tid att hämta. Tryck på ↻ för att försöka igen.</string>
+    <string name="setting_fix_stutter">Läs stamning som hela ord</string>
+    <string name="setting_fix_stutter_hint">\"Y-you\" och \"W…what\" läses som \"you… you\" och \"what… what\" i stället för \"why you\"</string>
 </resources>

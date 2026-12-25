@@ -39,6 +39,7 @@ import com.chaptervoice.app.core.BookKey
 import com.chaptervoice.app.core.BookNames
 import com.chaptervoice.app.core.CoverFinder
 import com.chaptervoice.app.core.Chapter
+import com.chaptervoice.app.core.Stutter
 import com.chaptervoice.app.core.ChapterLocator
 import com.chaptervoice.app.core.ChapterFetcher
 import com.chaptervoice.app.core.AuthorNotes
@@ -955,6 +956,8 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
                 BookStore.get(this).items.value.map { hostOf(it.lastChapterUrl) }
             raw = Watermarks.strip(raw, sites)
         }
+        // "Y-you" read as "why you": spelled out as the word repeated instead.
+        if (settings.rulesActive(bookKey) && settings.fixStutter) raw = Stutter.fix(raw)
         if (settings.rulesActive(bookKey) && english) {
             if (settings.apostropheRule) {
                 raw = Contractions.fixMissingPossessives(raw.map { Contractions.fixMissingApostrophes(it) })

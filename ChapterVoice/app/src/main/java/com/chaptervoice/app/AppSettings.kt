@@ -108,6 +108,10 @@ class AppSettings(context: Context) {
         set(value) = prefs.edit().putBoolean("repair_letters", value).apply()
 
     /** Leave out sites' marks inside the story ("◆ Novelight ◆ (Only on Novelight)"). */
+    var fixStutter: Boolean
+        get() = prefs.getBoolean("fix_stutter", true)
+        set(value) = prefs.edit().putBoolean("fix_stutter", value).apply()
+
     var stripWatermarks: Boolean
         get() = prefs.getBoolean("strip_watermarks", true)
         set(value) = prefs.edit().putBoolean("strip_watermarks", value).apply()
