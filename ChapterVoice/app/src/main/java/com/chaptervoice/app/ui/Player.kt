@@ -269,7 +269,14 @@ internal fun NowPlayingScreen(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = { readingMode = true }, enabled = state.pieces.isNotEmpty()) {
+                IconButton(
+                    onClick = {
+                        // Reading oneself: the voice stops, play starts it again.
+                        if (playing || state.status == ReaderStatus.LOADING) command(ReaderService.ACTION_PAUSE)
+                        readingMode = true
+                    },
+                    enabled = state.pieces.isNotEmpty(),
+                ) {
                     Icon(painterResource(R.drawable.ic_fullscreen), contentDescription = stringResource(R.string.reading_mode))
                 }
                 Box {

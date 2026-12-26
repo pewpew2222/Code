@@ -94,6 +94,8 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         const val ACTION_NEXT_PARAGRAPH = "com.chaptervoice.NEXT_PARAGRAPH"
         const val ACTION_PREV_PARAGRAPH = "com.chaptervoice.PREV_PARAGRAPH"
         const val ACTION_NEXT_CHAPTER = "com.chaptervoice.NEXT_CHAPTER"
+        /** Pause (never play): e.g. when the reading mode opens. */
+        const val ACTION_PAUSE = "com.chaptervoice.PAUSE"
         /** Next / previous chapter from the reading mode: reading stays paused if it was. */
         const val ACTION_READ_NEXT_CHAPTER = "com.chaptervoice.READ_NEXT_CHAPTER"
         const val ACTION_READ_PREVIOUS_CHAPTER = "com.chaptervoice.READ_PREVIOUS_CHAPTER"
@@ -337,6 +339,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
             ACTION_NEXT_PARAGRAPH -> skipParagraph(1)
             ACTION_PREV_PARAGRAPH -> skipParagraph(-1)
             ACTION_NEXT_CHAPTER -> nextChapter()
+            ACTION_PAUSE -> pause()
             ACTION_READ_NEXT_CHAPTER, ACTION_READ_PREVIOUS_CHAPTER -> {
                 // Reading oneself: a paused reader stays paused in the new chapter.
                 stayPausedAfterLoad = !playing && loadJob?.isActive != true
