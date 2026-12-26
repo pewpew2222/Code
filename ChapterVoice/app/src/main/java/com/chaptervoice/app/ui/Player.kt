@@ -652,20 +652,8 @@ private fun ChapterText(
                 }
             }
         }
-        // Reading by oneself, the button only shows for a moment after scrolling, and not
-        // when the paragraph being read is on screen anyway.
-        val currentOnScreen by remember(current) {
-            derivedStateOf { listState.layoutInfo.visibleItemsInfo.any { it.index == current } }
-        }
-        var jumpHintGone by remember { mutableStateOf(false) }
-        LaunchedEffect(userScrolledAt, userDragging) {
-            jumpHintGone = false
-            if (!follow && !userDragging && userScrolledAt != 0L) {
-                delay(JUMP_HINT_MS)
-                jumpHintGone = true
-            }
-        }
-        val showJump = if (follow) userScrolledAt != 0L || userDragging else (userScrolledAt != 0L || userDragging) && !jumpHintGone && !currentOnScreen
+        // Reading by oneself there is no "back to the paragraph being read": the text is the user's.
+        val showJump = follow && (userScrolledAt != 0L || userDragging)
         if (showJump) {
             FilledTonalButton(
                 onClick = {
@@ -738,5 +726,3 @@ private fun ParagraphMenu(
         }
     }
 }
-
-private const val JUMP_HINT_MS = 3_000L
