@@ -2,9 +2,11 @@ package com.chaptervoice.app.ui
 
 import androidx.compose.animation.core.animateFloatAsState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.mutableLongStateOf
@@ -195,6 +197,9 @@ internal fun NowPlayingScreen(
     var sleepMinutes by remember { mutableIntStateOf(settings.sleepMinutes) }
     var sheet by remember { mutableStateOf<String?>(null) }
     var paragraphMenu by remember { mutableStateOf<String?>(null) }
+    /** Only the text, on the whole screen, and it stays where the user scrolls it. */
+    var readingMode by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = readingMode) { readingMode = false }
     paragraphMenu?.let { text ->
         ParagraphMenu(
             text = text,
@@ -207,7 +212,20 @@ internal fun NowPlayingScreen(
     }
 
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
-        Column(
+        if (readingMode && state.pieces.isNotEmpty()) Box(Modifier.fillMaxSize()) {
+            ChapterText(
+                state,
+                onReadFrom = { ReaderService.seek(context, it) },
+                onLongPress = { paragraphMenu = it },
+                follow = false,
+            )
+            FilledTonalIconButton(
+                onClick = { readingMode = false },
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 10.dp),
+            ) {
+                Icon(painterResource(R.drawable.ic_fullscreen_exit), contentDescription = stringResource(R.string.reading_mode_exit))
+            }
+        } else Column(
             Modifier
                 .fillMaxSize()
                 .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 10.dp),
@@ -225,6 +243,9 @@ internal fun NowPlayingScreen(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f),
                 )
+                IconButton(onClick = { readingMode = true }, enabled = state.pieces.isNotEmpty()) {
+                    Icon(painterResource(R.drawable.ic_fullscreen), contentDescription = stringResource(R.string.reading_mode))
+                }
                 Box {
                     var menu by remember { mutableStateOf(false) }
                     IconButton(onClick = { menu = true }) {
@@ -496,7 +517,7 @@ internal fun NowPlayingScreen(
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun ChapterText(state: ReaderUiState, onReadFrom: (Int) -> Unit, onLongPress: (String) -> Unit) {
+private fun ChapterText(state: ReaderUiState, onReadFrom: (Int) -> Unit, onLongPress: (String) -> Unit, follow: Boolean = true) {
     val listState = rememberLazyListState()
     val current = (state.position - 1).coerceAtLeast(0)
     /** When the user last touched or flung the text; 0 = following the reader. */
@@ -524,9 +545,15 @@ private fun ChapterText(state: ReaderUiState, onReadFrom: (Int) -> Unit, onLongP
         }
     }
 
+    val scrollScope = androidx.compose.runtime.rememberCoroutineScope()
+    // Reading by oneself: start at the paragraph being read, then stay where the user scrolls.
+    if (!follow) LaunchedEffect(Unit) {
+        if (state.pieces.isNotEmpty()) listState.scrollToItem(current.coerceIn(0, state.pieces.lastIndex), -topMargin)
+    }
+
     // Follow the reader, but only after the user has left the text alone for a while.
     LaunchedEffect(current, userScrolledAt, userDragging, state.pieces.size) {
-        if (state.pieces.isEmpty() || userDragging) return@LaunchedEffect
+        if (!follow || state.pieces.isEmpty() || userDragging) return@LaunchedEffect
         if (userScrolledAt != 0L) {
             val wait = FOLLOW_AFTER_IDLE_MS - (System.currentTimeMillis() - userScrolledAt)
             if (wait > 0) delay(wait)
@@ -539,7 +566,8 @@ private fun ChapterText(state: ReaderUiState, onReadFrom: (Int) -> Unit, onLongP
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+            // In reading mode the text has the screen to itself, below the button that leaves it.
+            contentPadding = if (follow) PaddingValues(horizontal = 14.dp, vertical = 14.dp) else PaddingValues(start = 10.dp, end = 10.dp, top = 60.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
@@ -573,7 +601,13 @@ private fun ChapterText(state: ReaderUiState, onReadFrom: (Int) -> Unit, onLongP
         }
         if (userScrolledAt != 0L || userDragging) {
             FilledTonalButton(
-                onClick = { userDragging = false; userScrolledAt = 0L },
+                onClick = {
+                    userDragging = false
+                    userScrolledAt = 0L
+                    if (!follow) scrollScope.launch {
+                        listState.animateScrollToItem(current.coerceIn(0, (state.pieces.size - 1).coerceAtLeast(0)), -topMargin)
+                    }
+                },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 10.dp),

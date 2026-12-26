@@ -364,4 +364,6 @@
     <string name="paragraph_hide_hint">Läggs i bokens ordlista och läses inte upp, inte heller i andra kapitel. Ta bort regeln för att få tillbaka det.</string>
     <string name="paragraph_hidden_rules_off">Textreglerna är avstängda för boken, så stycket läses ändå upp tills du slår på dem.</string>
     <string name="rule_removed">(tas bort)</string>
+    <string name="reading_mode">Läsläge: bara texten</string>
+    <string name="reading_mode_exit">Lämna läsläget</string>
 </resources>
