@@ -50,6 +50,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -651,7 +652,21 @@ private fun ChapterText(
                 }
             }
         }
-        if (userScrolledAt != 0L || userDragging) {
+        // Reading by oneself, the button only shows for a moment after scrolling, and not
+        // when the paragraph being read is on screen anyway.
+        val currentOnScreen by remember(current) {
+            derivedStateOf { listState.layoutInfo.visibleItemsInfo.any { it.index == current } }
+        }
+        var jumpHintGone by remember { mutableStateOf(false) }
+        LaunchedEffect(userScrolledAt, userDragging) {
+            jumpHintGone = false
+            if (!follow && !userDragging && userScrolledAt != 0L) {
+                delay(JUMP_HINT_MS)
+                jumpHintGone = true
+            }
+        }
+        val showJump = if (follow) userScrolledAt != 0L || userDragging else (userScrolledAt != 0L || userDragging) && !jumpHintGone && !currentOnScreen
+        if (showJump) {
             FilledTonalButton(
                 onClick = {
                     userDragging = false
@@ -723,3 +738,5 @@ private fun ParagraphMenu(
         }
     }
 }
+
+private const val JUMP_HINT_MS = 3_000L
