@@ -94,6 +94,9 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         const val ACTION_NEXT_PARAGRAPH = "com.chaptervoice.NEXT_PARAGRAPH"
         const val ACTION_PREV_PARAGRAPH = "com.chaptervoice.PREV_PARAGRAPH"
         const val ACTION_NEXT_CHAPTER = "com.chaptervoice.NEXT_CHAPTER"
+        /** Next / previous chapter from the reading mode: reading stays paused if it was. */
+        const val ACTION_READ_NEXT_CHAPTER = "com.chaptervoice.READ_NEXT_CHAPTER"
+        const val ACTION_READ_PREVIOUS_CHAPTER = "com.chaptervoice.READ_PREVIOUS_CHAPTER"
         const val ACTION_RESTART_CHAPTER = "com.chaptervoice.RESTART_CHAPTER"
         const val ACTION_SEEK = "com.chaptervoice.SEEK"
         const val EXTRA_INDEX = "index"
@@ -161,6 +164,8 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
     private var holdAfterLoad = false
     /** Pause was pressed while the next chapter was loading: it stays paused once loaded. */
     private var pausedWhileLoading = false
+    /** The next load starts paused (the user is reading the text, not listening). */
+    private var stayPausedAfterLoad = false
 
     /** Unlocking the phone counts as a sign the user is awake. */
     private val unlockReceiver = object : BroadcastReceiver() {
@@ -332,6 +337,12 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
             ACTION_NEXT_PARAGRAPH -> skipParagraph(1)
             ACTION_PREV_PARAGRAPH -> skipParagraph(-1)
             ACTION_NEXT_CHAPTER -> nextChapter()
+            ACTION_READ_NEXT_CHAPTER, ACTION_READ_PREVIOUS_CHAPTER -> {
+                // Reading oneself: a paused reader stays paused in the new chapter.
+                stayPausedAfterLoad = !playing && loadJob?.isActive != true
+                chaptersRead = 0
+                if (intent.action == ACTION_READ_NEXT_CHAPTER) nextChapter() else previousChapter()
+            }
             ACTION_RESTART_CHAPTER -> restartChapter()
             ACTION_SEEK -> seekTo(intent.getIntExtra(EXTRA_INDEX, index))
             ACTION_SETTINGS_CHANGED -> onSettingsChanged()
@@ -375,7 +386,8 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         loadJob?.cancel()
         settings.lastUrl = url
         requestedUrl = url
-        pausedWhileLoading = false
+        pausedWhileLoading = stayPausedAfterLoad
+        stayPausedAfterLoad = false
         ReaderState.update {
             it.copy(status = ReaderStatus.LOADING, chapterUrl = url, message = null, currentText = "")
         }
@@ -829,6 +841,7 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
         val current = chapter ?: return
         val next = current.nextUrl
         if (next == null) {
+            stayPausedAfterLoad = false
             markCaughtUp(current)
             finish(getString(R.string.message_no_next_found))
             return
@@ -838,6 +851,25 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
             if (playing) delay(600)
             load(next, html = null)
         }
+    }
+
+    /** The chapter before [current]: its "previous" link, or the address with the number one lower. */
+    private fun previousChapterUrl(current: Chapter): String? {
+        current.previousUrl?.let { return it }
+        if (LocalBookParser.isLocal(current.url)) return null
+        val number = ChapterLocator.numberOf(current.title, current.url) ?: return null
+        if (number <= 1) return null
+        return NextChapterResolver.urlForChapter(requestedUrl ?: current.url, number - 1, number)
+    }
+
+    private fun previousChapter() {
+        ev("previous chapter")
+        val current = chapter ?: return
+        val url = previousChapterUrl(current) ?: run {
+            stayPausedAfterLoad = false
+            return
+        }
+        load(url, html = null)
     }
 
     private fun seekTo(target: Int) {
@@ -1100,6 +1132,8 @@ class ReaderService : Service(), TextToSpeech.OnInitListener {
                 previousText = pieces.getOrNull(index - 1).orEmpty(),
                 pieces = pieces,
                 nextText = pieces.getOrNull(index + 1).orEmpty(),
+                hasNext = current?.nextUrl != null,
+                hasPrevious = current?.let { previousChapterUrl(it) } != null,
                 minutesLeft = minutesLeft(),
                 bookName = book?.name,
                 coverUrl = book?.coverUrl,

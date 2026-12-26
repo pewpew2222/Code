@@ -212,18 +212,43 @@ internal fun NowPlayingScreen(
     }
 
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
-        if (readingMode && state.pieces.isNotEmpty()) Box(Modifier.fillMaxSize()) {
-            ChapterText(
-                state,
-                onReadFrom = { ReaderService.seek(context, it) },
-                onLongPress = { paragraphMenu = it },
-                follow = false,
-            )
-            FilledTonalIconButton(
-                onClick = { readingMode = false },
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 10.dp),
+        if (readingMode) Box(Modifier.fillMaxSize()) {
+            val previousChapter = { command(ReaderService.ACTION_READ_PREVIOUS_CHAPTER) }
+            val nextChapter = { command(ReaderService.ACTION_READ_NEXT_CHAPTER) }
+            when {
+                state.status == ReaderStatus.LOADING -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                state.pieces.isEmpty() || state.status == ReaderStatus.ERROR -> Column(
+                    Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 72.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Text(state.message.orEmpty(), color = MaterialTheme.colorScheme.error)
+                    androidx.compose.material3.Button(onClick = { command(ReaderService.ACTION_RETRY) }) {
+                        Text(stringResource(R.string.action_retry))
+                    }
+                }
+                else -> ChapterText(
+                    state,
+                    onReadFrom = {},
+                    onLongPress = { paragraphMenu = it },
+                    follow = false,
+                    onPreviousChapter = if (state.hasPrevious) previousChapter else null,
+                    onNextChapter = if (state.hasNext) nextChapter else null,
+                )
+            }
+            // Top bar of the reading mode: chapter back / forward, and leave.
+            Row(
+                Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(painterResource(R.drawable.ic_fullscreen_exit), contentDescription = stringResource(R.string.reading_mode_exit))
+                FilledTonalIconButton(onClick = previousChapter, enabled = state.hasPrevious && state.status != ReaderStatus.LOADING) {
+                    Icon(painterResource(R.drawable.ic_skip_previous), contentDescription = stringResource(R.string.previous_chapter))
+                }
+                FilledTonalIconButton(onClick = nextChapter, enabled = state.hasNext && state.status != ReaderStatus.LOADING) {
+                    Icon(painterResource(R.drawable.ic_skip_next), contentDescription = stringResource(R.string.action_next_chapter))
+                }
+                FilledTonalIconButton(onClick = { readingMode = false }) {
+                    Icon(painterResource(R.drawable.ic_fullscreen_exit), contentDescription = stringResource(R.string.reading_mode_exit))
+                }
             }
         } else Column(
             Modifier
@@ -517,7 +542,14 @@ internal fun NowPlayingScreen(
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun ChapterText(state: ReaderUiState, onReadFrom: (Int) -> Unit, onLongPress: (String) -> Unit, follow: Boolean = true) {
+private fun ChapterText(
+    state: ReaderUiState,
+    onReadFrom: (Int) -> Unit,
+    onLongPress: (String) -> Unit,
+    follow: Boolean = true,
+    onPreviousChapter: (() -> Unit)? = null,
+    onNextChapter: (() -> Unit)? = null,
+) {
     val listState = rememberLazyListState()
     val current = (state.position - 1).coerceAtLeast(0)
     /** When the user last touched or flung the text; 0 = following the reader. */
@@ -547,7 +579,7 @@ private fun ChapterText(state: ReaderUiState, onReadFrom: (Int) -> Unit, onLongP
 
     val scrollScope = androidx.compose.runtime.rememberCoroutineScope()
     // Reading by oneself: start at the paragraph being read, then stay where the user scrolls.
-    if (!follow) LaunchedEffect(Unit) {
+    if (!follow) LaunchedEffect(state.chapterUrl) {
         if (state.pieces.isNotEmpty()) listState.scrollToItem(current.coerceIn(0, state.pieces.lastIndex), -topMargin)
     }
 
@@ -579,10 +611,13 @@ private fun ChapterText(state: ReaderUiState, onReadFrom: (Int) -> Unit, onLongP
                         .clip(RoundedCornerShape(12.dp))
                         .background(if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
                         .combinedClickable(
-                            onClickLabel = stringResource(R.string.read_from_here),
+                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                            // Reading by oneself: a tap does nothing (no moving the reader by accident).
+                            indication = if (follow) androidx.compose.foundation.LocalIndication.current else null,
+                            onClickLabel = if (follow) stringResource(R.string.read_from_here) else null,
                             onLongClickLabel = stringResource(R.string.paragraph_menu),
                             onLongClick = { onLongPress(text) },
-                        ) { onReadFrom(index) }
+                        ) { if (follow) onReadFrom(index) }
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                 ) {
                     Text(
@@ -596,6 +631,23 @@ private fun ChapterText(state: ReaderUiState, onReadFrom: (Int) -> Unit, onLongP
                             else -> MaterialTheme.colorScheme.onSurfaceVariant
                         },
                     )
+                }
+            }
+            if (onPreviousChapter != null || onNextChapter != null) item {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = { onPreviousChapter?.invoke() },
+                        enabled = onPreviousChapter != null,
+                        modifier = Modifier.weight(1f),
+                    ) { Text(stringResource(R.string.previous_chapter)) }
+                    androidx.compose.material3.Button(
+                        onClick = { onNextChapter?.invoke() },
+                        enabled = onNextChapter != null,
+                        modifier = Modifier.weight(1f),
+                    ) { Text(stringResource(R.string.action_next_chapter)) }
                 }
             }
         }

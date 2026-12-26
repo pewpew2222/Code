@@ -30,6 +30,9 @@ data class ReaderUiState(
     val chaptersRead: Int = 0,
     /** When the sleep timer in minutes pauses reading (0 = not running). */
     val sleepEndsAt: Long = 0L,
+    /** The chapter has a next / previous chapter to go to. */
+    val hasNext: Boolean = false,
+    val hasPrevious: Boolean = false,
 )
 
 /** Shared between the reader service and the UI (same process). */
