@@ -99,7 +99,10 @@ object ContentExtractor {
         val title = headingOnPage
             ?: lines.take(HEADING_SCAN_LINES).firstOrNull { looksLikeChapterHeading(it) }
             ?: ""
-        val paragraphs = dropLeadingTitle(lines, title).let { dropCredits(it) }.let { stripGluedHead(it, title) }
+        // Credits first: the repeated title often comes after them ("Translator: X", "=====", "< Title >").
+        val paragraphs = dropCredits(lines).let { dropLeadingTitle(it, title) }.let { stripGluedHead(it, title) }
+            // A "=====" line left at the start once the credits above it are gone.
+            .dropWhile { line -> line.none { it.isLetterOrDigit() } }
 
         return Extracted(title, paragraphs)
     }
@@ -271,7 +274,11 @@ object ContentExtractor {
             "(?:translators?|translation|editors?|proofreaders?|proofreading|tl|tlc|tl check|ed|pr|qc|" +
             "raw provider|raws|cleaner|typesetter|翻译|翻譯|校对|校對|编辑|編輯)\\s*[:：\\-–—]" +
             // Or "Translated by X", "Edited by X".
-            "|(?:translated|edited|proofread|translations?)\\s+by\\s)",
+            "|(?:translated|edited|proofread|translations?)\\s+by\\s" +
+            // Or a longer role ending in one of these: "Editor Notes/Quality Checker: X",
+            // "Murim Term Consultant: X", "Second Editor - X".
+            "|[\\p{L}/&' ]{0,40}?(?:translators?|editors?|editor notes|proofreaders?|checkers?|consultants?|" +
+            "typesetters?|cleaners?|redrawers?|tlc|qc)\\s*[:：\\-–—])",
         RegexOption.IGNORE_CASE,
     )
     private const val CREDIT_SCAN_START = 6
@@ -289,9 +296,18 @@ object ContentExtractor {
             !(nearEdge && junk)
         }
 
+    /** A title with only its letters and digits: "< Chapter 25: You've >" -> "chapter25youve". */
+    private fun titleKey(text: String) = text.lowercase().filter { it.isLetterOrDigit() }
+
     private fun dropLeadingTitle(paragraphs: List<String>, title: String): List<String> {
         if (title.isBlank()) return paragraphs
-        val index = paragraphs.take(HEADING_SCAN_LINES).indexOfFirst { it.equals(title, ignoreCase = true) }
+        // Also written differently: "< Chapter 25: The Place >" for "Chapter 25 : The Place".
+        val wanted = titleKey(title)
+        // The first few lines with words in them (a "=====" line in between does not count).
+        val firstLines = paragraphs.withIndex().filter { (_, line) -> line.any { it.isLetterOrDigit() } }.take(HEADING_SCAN_LINES)
+        val index = firstLines.firstOrNull { (_, line) ->
+            line.equals(title, ignoreCase = true) || (wanted.length >= 6 && titleKey(line) == wanted)
+        }?.index ?: -1
         return if (index < 0) paragraphs else paragraphs.filterIndexed { i, _ -> i != index }
     }
 
