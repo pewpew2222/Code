@@ -34,9 +34,9 @@ object AuthorNotes {
         RegexOption.IGNORE_CASE,
     )
 
-    /** Asides inside a paragraph: "(T/N: Oppa means older brother)", "[TL note: ...]". */
+    /** Asides inside a paragraph: "(T/N: Oppa means older brother)", "[TL note: ...]", "(EN: Good old times)". */
     private val ASIDE = Regex(
-        "\\s*[(\\[]\\s*(?:t/n|tn|tl|t/l|tl note|translator'?s? note|a/n|author'?s? note|editor'?s? note|e/n|p/n)\\s*[:：\\-–—][^)\\]]*[)\\]]",
+        "\\s*[(\\[]\\s*(?:t/n|tn|tl|t/l|tl note|translator'?s? notes?|a/n|an|author'?s? notes?|editor'?s? notes?|e/n|en|ed|ed note|editor|p/n|pr|pr note|proofreader'?s? note|note|notes|n/t)\\s*[:：\\-–—][^)\\]]*[)\\]]",
         RegexOption.IGNORE_CASE,
     )
 

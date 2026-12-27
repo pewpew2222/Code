@@ -29,6 +29,21 @@ class AuthorNotesTest {
     }
 
     @Test
+    fun editorAsidesInParenthesesAreLeftOut() {
+        assertEquals(
+            listOf("It seemed impossible to walk there.", "The walls were swaying.", "He nodded."),
+            AuthorNotes.strip(listOf(
+                "It seemed impossible to walk there. (EN: Oh, the Mirror Dimension from Dr Strange !!! Good old times, these days the MCU is growing worse on quality)",
+                "The walls were swaying. [Ed: classic]",
+                "He nodded. (PR note: fixed a typo)",
+            )),
+        )
+        // Brackets that are part of the story stay.
+        val story = listOf("He smiled (a rare thing) and left.", "[Skill: Fireball] was ready.", "(Enough: he had seen enough.)")
+        assertEquals(story, AuthorNotes.strip(story))
+    }
+
+    @Test
     fun theStoryStays() {
         val chapter = listOf(
             "An arrow—no, a spear—flew past him.",
