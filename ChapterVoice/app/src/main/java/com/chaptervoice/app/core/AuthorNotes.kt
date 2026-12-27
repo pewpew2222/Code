@@ -116,7 +116,47 @@ object AuthorNotes {
         return paragraphs.take(from)
     }
 
-    fun strip(paragraphs: List<String>): List<String> {
+    // ------------------------------------------------------------ footnotes
+
+    /** A footnote mark: "[1]", "[12]", "[*]", "[*2]", "[note 3]", "[n1]", "[TN1]". */
+    private const val MARK = "\\[\\s*(?:\\d{1,3}|\\*{1,3}\\d{0,3}|(?:note|n|tn|tl|en|an|fn)\\s*\\.?\\s*\\d{1,3})\\s*\\]"
+
+    /** A mark in the text (with the space before it), or superscript numbers after a word: "word¹". */
+    private val INLINE_MARK = Regex("\\s?$MARK|(?<=[\\p{L}\\p{N}.,!?;:’'\"”)])[¹²³⁴⁵⁶⁷⁸⁹⁰]+", RegexOption.IGNORE_CASE)
+
+    /** A footnote's own paragraph: "[1] Oppa means older brother.", "[1]: ...", "¹ ...", "1) ..." at the bottom. */
+    private val FOOTNOTE = Regex("^\\s*(?:$MARK|[¹²³⁴⁵⁶⁷⁸⁹⁰]+)\\s*[:：.\\-–—]?\\s*", RegexOption.IGNORE_CASE)
+    private val MARK_ONLY = Regex("^\\s*(?:$MARK\\s*)+$", RegexOption.IGNORE_CASE)
+
+    /**
+     * Footnotes: the marks in the text ("Oppa[1]") and the notes they point to, which
+     * sites put at the bottom ("[1] Oppa means older brother"). A paragraph starting
+     * with a mark goes when the same mark is in the text, or when it is in the last part
+     * of the chapter.
+     */
+    private fun dropFootnotes(paragraphs: List<String>): List<String> {
+        val marked = paragraphs.flatMap { p ->
+            INLINE_MARK.findAll(p).filter { it.range.first > 0 }.map { key(it.value) }.toList()
+        }.toSet()
+        val bottom = paragraphs.size * 2 / 3
+        return paragraphs.withIndex().mapNotNull { (i, p) ->
+            val start = FOOTNOTE.find(p)
+            when {
+                MARK_ONLY.matches(p) -> null
+                start != null && start.value.isNotBlank() && (i >= bottom || key(start.value) in marked) -> null
+                else -> INLINE_MARK.replace(p, "").takeIf { it.isNotBlank() }
+            }
+        }
+    }
+
+    /** "[ 1 ]", " [1]:" and "¹" all name note 1. */
+    private fun key(mark: String): String = mark.lowercase().filter { it.isLetterOrDigit() || it == '*' }
+        .map { c -> SUPERSCRIPT.indexOf(c).let { if (it >= 0) '0' + it else c } }.joinToString("")
+    private const val SUPERSCRIPT = "⁰¹²³⁴⁵⁶⁷⁸⁹"
+
+    fun strip(paragraphs: List<String>): List<String> = stripNotes(dropFootnotes(paragraphs))
+
+    private fun stripNotes(paragraphs: List<String>): List<String> {
         val result = mutableListOf<String>()
         var i = 0
         while (i < paragraphs.size) {

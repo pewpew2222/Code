@@ -29,6 +29,25 @@ class AuthorNotesTest {
     }
 
     @Test
+    fun footnotesAreLeftOut() {
+        val chapter = listOf(
+            "\"Oppa[1]!\" she called, holding the jeon [2].",
+            "He bowed to the sect leader¹ and left.",
+        ) + story + listOf(
+            "[1] Oppa means older brother.",
+            "[2]: A savoury pancake.",
+            "¹ The head of a martial sect.",
+        )
+        assertEquals(
+            listOf("\"Oppa!\" she called, holding the jeon.", "He bowed to the sect leader and left.") + story,
+            AuthorNotes.strip(chapter),
+        )
+        // Square brackets of the story stay.
+        val game = listOf("[Skill: Fireball] was ready.", "[Level 2] reached.", "He had 3 [silver] coins.")
+        assertEquals(game, AuthorNotes.strip(game))
+    }
+
+    @Test
     fun editorAsidesInParenthesesAreLeftOut() {
         assertEquals(
             listOf("It seemed impossible to walk there.", "The walls were swaying.", "He nodded."),

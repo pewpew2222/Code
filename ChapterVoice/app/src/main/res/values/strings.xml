@@ -295,7 +295,7 @@
     <string name="setting_uncensor">Läs censurerade svordomar fullt ut</string>
     <string name="setting_uncensor_hint">f*** → fuck, sh*t → shit, Motherf— → Motherfucker</string>
     <string name="setting_skip_notes">Hoppa över noter från redaktör och översättare</string>
-    <string name="setting_skip_notes_hint">Editor\'s Notes, A/N, (T/N: …) och tack till sponsorer läses inte upp</string>
+    <string name="setting_skip_notes_hint">Editor\'s Notes, A/N, (T/N: …), (EN: …), fotnoter som [1] och tack till sponsorer läses inte upp</string>
     <string name="sleep_minutes_short">%1$d min</string>
     <string name="sleep_chapters_short">%1$d kap.</string>
     <string name="sleep_by_time">Efter tid</string>
