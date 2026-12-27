@@ -49,6 +49,16 @@ class AuthorNotesTest {
             "[4] : What a scene.",
         ) + story + story
         assertEquals(story + story + story, AuthorNotes.strip(middle))
+        // Numbered without brackets, at the end of the chapter (also from novelphoenix).
+        val bare = story + listOf(
+            "It seems there’s a kind of compatibility even in relying on someone.",
+            "1 : Lol, he ate everything XDXDXD",
+            "2 : Agreed. Too many heroes were betrayed by their companions at the last moment.",
+        )
+        assertEquals(story + "It seems there’s a kind of compatibility even in relying on someone.", AuthorNotes.strip(bare))
+        // A lone "3: ..." inside the story stays.
+        val lone = story + listOf("3: the number of times he had died.") + story
+        assertEquals(lone, AuthorNotes.strip(lone))
         // Square brackets of the story stay.
         val game = listOf("[Skill: Fireball] was ready.", "[Level 2] reached.", "He had 3 [silver] coins.")
         assertEquals(game, AuthorNotes.strip(game))

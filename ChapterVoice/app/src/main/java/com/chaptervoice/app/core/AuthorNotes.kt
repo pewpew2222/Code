@@ -126,6 +126,9 @@ object AuthorNotes {
 
     /** A footnote's own paragraph: "[1] Oppa means older brother.", "[1]: ...", "¹ ...", "1) ..." at the bottom. */
     private val FOOTNOTE = Regex("^\\s*(?:$MARK|[¹²³⁴⁵⁶⁷⁸⁹⁰]+)\\s*[:：.\\-–—]?\\s*", RegexOption.IGNORE_CASE)
+    /** A note numbered without brackets: "1 : Lol, he ate everything", "2: Agreed." */
+    private val BARE_NUMBER = Regex("^\\s*(\\d{1,3})\\s*[:：]\\s+\\S")
+
     private val MARK_ONLY = Regex("^\\s*(?:$MARK\\s*)+$", RegexOption.IGNORE_CASE)
 
     /**
@@ -140,8 +143,10 @@ object AuthorNotes {
         }.toSet()
         val bottom = paragraphs.size / 2
         val starts = paragraphs.map { p -> FOOTNOTE.find(p)?.value?.takeIf { it.isNotBlank() } }
+        val bare = bareNumberedNotes(paragraphs)
         return paragraphs.withIndex().mapNotNull { (i, p) ->
             val start = starts[i]
+            if (i in bare) return@mapNotNull null
             // A list of notes ("[2] : …", "[3] : …") is footnotes wherever it is.
             val inList = starts.getOrNull(i - 1) != null || starts.getOrNull(i + 1) != null
             when {
@@ -150,6 +155,26 @@ object AuthorNotes {
                 else -> INLINE_MARK.replace(p, "").takeIf { it.isNotBlank() }
             }
         }
+    }
+
+    /**
+     * Notes numbered without brackets ("1 : …", "2 : …") in the second half of the chapter:
+     * a run of them numbered 1, 2, 3…, or the ones the chapter ends with. A single "3: …"
+     * in the story is left alone.
+     */
+    private fun bareNumberedNotes(paragraphs: List<String>): Set<Int> {
+        val numbers = paragraphs.map { p -> BARE_NUMBER.find(p)?.groupValues?.get(1)?.toInt() }
+        val found = mutableSetOf<Int>()
+        var i = paragraphs.size / 2
+        while (i < paragraphs.size) {
+            if (numbers[i] == null) { i++; continue }
+            var end = i
+            while (end + 1 < paragraphs.size && numbers[end + 1] == numbers[end]!! + 1) end++
+            val atEnd = (end + 1 until paragraphs.size).all { numbers[it] != null }
+            if (end > i || atEnd || end == paragraphs.lastIndex) (i..end).forEach { found += it }
+            i = end + 1
+        }
+        return found
     }
 
     /** "[ 1 ]", " [1]:" and "¹" all name note 1. */
