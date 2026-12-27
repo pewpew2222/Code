@@ -42,6 +42,13 @@ class AuthorNotesTest {
             listOf("\"Oppa!\" she called, holding the jeon.", "He bowed to the sect leader and left.") + story,
             AuthorNotes.strip(chapter),
         )
+        // A list of notes in the middle of the chapter, with no marks in the text (from novelphoenix).
+        val middle = story + listOf(
+            "[2] : Though it is indeed an important reason, I hope he will realize/accept that he now has more reasons than just that in this life. Totally shipping.",
+            "[3] : I wish I could be physically present at their wedding to hug them. They’re so cute",
+            "[4] : What a scene.",
+        ) + story + story
+        assertEquals(story + story + story, AuthorNotes.strip(middle))
         // Square brackets of the story stay.
         val game = listOf("[Skill: Fireball] was ready.", "[Level 2] reached.", "He had 3 [silver] coins.")
         assertEquals(game, AuthorNotes.strip(game))

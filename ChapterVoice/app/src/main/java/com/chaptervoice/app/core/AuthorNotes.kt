@@ -138,12 +138,15 @@ object AuthorNotes {
         val marked = paragraphs.flatMap { p ->
             INLINE_MARK.findAll(p).filter { it.range.first > 0 }.map { key(it.value) }.toList()
         }.toSet()
-        val bottom = paragraphs.size * 2 / 3
+        val bottom = paragraphs.size / 2
+        val starts = paragraphs.map { p -> FOOTNOTE.find(p)?.value?.takeIf { it.isNotBlank() } }
         return paragraphs.withIndex().mapNotNull { (i, p) ->
-            val start = FOOTNOTE.find(p)
+            val start = starts[i]
+            // A list of notes ("[2] : …", "[3] : …") is footnotes wherever it is.
+            val inList = starts.getOrNull(i - 1) != null || starts.getOrNull(i + 1) != null
             when {
                 MARK_ONLY.matches(p) -> null
-                start != null && start.value.isNotBlank() && (i >= bottom || key(start.value) in marked) -> null
+                start != null && (i >= bottom || inList || key(start) in marked) -> null
                 else -> INLINE_MARK.replace(p, "").takeIf { it.isNotBlank() }
             }
         }
