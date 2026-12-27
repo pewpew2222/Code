@@ -62,6 +62,21 @@ class AuthorNotesTest {
         assertEquals(story + "Far away.", AuthorNotes.strip(story + listOf("Far away.", "\u200B1: That’s how.")))
         // As on the real chapter 92: the note, then an empty "[1]:" line last.
         assertEquals(story + "Far away.", AuthorNotes.strip(story + listOf("Far away.", "1: That’s how you realize it.", "[1]:")))
+        // Plain numbers after a sentence point to the numbered notes (chapter 93).
+        val plainMarks = listOf(
+            "“Yet you have this much popularity...” 1",
+            "“My life became just as rigid.” 2 He paused.",
+            "Seo Daeryong was no exception. 3",
+            "He counted to 4. 5 men came.",
+        ) + story + listOf(
+            "1: It’s natural to fear an unknown path.",
+            "2: It reflects what Jeong Dae said.",
+            "3: Soma is a great game.",
+        )
+        assertEquals(
+            listOf("“Yet you have this much popularity...”", "“My life became just as rigid.” He paused.", "Seo Daeryong was no exception.", "He counted to 4. 5 men came.") + story,
+            AuthorNotes.strip(plainMarks),
+        )
         // A lone "3: ..." inside the story stays.
         val lone = story + listOf("3: the number of times he had died.") + story
         assertEquals(lone, AuthorNotes.strip(lone))

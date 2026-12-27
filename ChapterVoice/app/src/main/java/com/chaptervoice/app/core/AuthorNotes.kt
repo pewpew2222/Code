@@ -133,6 +133,9 @@ object AuthorNotes {
     private val ODD_SPACE = Regex("[\\p{Z}\\u200B-\\u200D\\uFEFF]")
     private fun plain(text: String) = ODD_SPACE.replace(text, " ")
 
+    /** A plain number after a sentence: "…popularity...” 1", "…was no exception. 3 He left." */
+    private val BARE_MARK = Regex("(?<=[.!?…”\"’'])[\\s\\u00A0]+(\\d{1,3})(?=[\\s\\u00A0]+[\\p{Lu}“\"‘']|[\\s\\u00A0]*$)")
+
     private val MARK_ONLY = Regex("^\\s*(?:$MARK\\s*)+$", RegexOption.IGNORE_CASE)
 
     /**
@@ -148,6 +151,8 @@ object AuthorNotes {
         val bottom = paragraphs.size / 2
         val starts = paragraphs.map { p -> FOOTNOTE.find(plain(p))?.value?.takeIf { it.isNotBlank() } }
         val bare = bareNumberedNotes(paragraphs, starts)
+        // The numbers that have a note, so a plain "1" after a sentence can be its mark.
+        val noted = bare.mapNotNull { BARE_NUMBER.find(plain(paragraphs[it]))?.groupValues?.get(1) }.toSet()
         return paragraphs.withIndex().mapNotNull { (i, p) ->
             val start = starts[i]
             if (i in bare) return@mapNotNull null
@@ -156,7 +161,9 @@ object AuthorNotes {
             when {
                 MARK_ONLY.matches(plain(p)) -> null
                 start != null && (i >= bottom || inList || key(start) in marked) -> null
-                else -> INLINE_MARK.replace(p, "").takeIf { it.isNotBlank() }
+                else -> INLINE_MARK.replace(p, "")
+                    .let { text -> if (noted.isEmpty()) text else BARE_MARK.replace(text) { m -> if (m.groupValues[1] in noted) "" else m.value } }
+                    .takeIf { it.isNotBlank() }
             }
         }
     }
