@@ -201,6 +201,11 @@ internal fun NowPlayingScreen(
     /** Only the text, on the whole screen, and it stays where the user scrolls it. */
     var readingMode by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(enabled = readingMode) { readingMode = false }
+    var look by remember { mutableStateOf(settings.readingLook) }
+    var lookSheet by remember { mutableStateOf(false) }
+    if (lookSheet) {
+        ReadingLookSheet(look, onChange = { look = it; settings.readingLook = it }, onDismiss = { lookSheet = false })
+    }
     paragraphMenu?.let { text ->
         ParagraphMenu(
             text = text,
@@ -213,7 +218,7 @@ internal fun NowPlayingScreen(
     }
 
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
-        if (readingMode) Box(Modifier.fillMaxSize()) {
+        if (readingMode) Box(Modifier.fillMaxSize().background(look.palette().first)) {
             val previousChapter = { command(ReaderService.ACTION_READ_PREVIOUS_CHAPTER) }
             val nextChapter = { command(ReaderService.ACTION_READ_NEXT_CHAPTER) }
             when {
@@ -229,9 +234,11 @@ internal fun NowPlayingScreen(
                 }
                 else -> ChapterText(
                     state,
-                    onReadFrom = {},
+                    // A tap opens the look of the reading mode (it never moves the reader).
+                    onReadFrom = { lookSheet = true },
                     onLongPress = { paragraphMenu = it },
                     follow = false,
+                    look = look,
                     onPreviousChapter = if (state.hasPrevious) previousChapter else null,
                     onNextChapter = if (state.hasNext) nextChapter else null,
                 )
@@ -241,6 +248,9 @@ internal fun NowPlayingScreen(
                 Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                FilledTonalIconButton(onClick = { lookSheet = true }) {
+                    Text("Aa", fontWeight = FontWeight.SemiBold)
+                }
                 FilledTonalIconButton(onClick = previousChapter, enabled = state.hasPrevious && state.status != ReaderStatus.LOADING) {
                     Icon(painterResource(R.drawable.ic_skip_previous), contentDescription = stringResource(R.string.previous_chapter))
                 }
@@ -557,7 +567,9 @@ private fun ChapterText(
     follow: Boolean = true,
     onPreviousChapter: (() -> Unit)? = null,
     onNextChapter: (() -> Unit)? = null,
+    look: ReadingLook? = null,
 ) {
+    val lookColors = look?.palette()
     val listState = rememberLazyListState()
     val current = (state.position - 1).coerceAtLeast(0)
     /** When the user last touched or flung the text; 0 = following the reader. */
@@ -607,7 +619,12 @@ private fun ChapterText(
         LazyColumn(
             state = listState,
             // In reading mode the text has the screen to itself, below the button that leaves it.
-            contentPadding = if (follow) PaddingValues(horizontal = 14.dp, vertical = 14.dp) else PaddingValues(start = 10.dp, end = 10.dp, top = 60.dp, bottom = 24.dp),
+            contentPadding = if (follow) {
+                PaddingValues(horizontal = 14.dp, vertical = 14.dp)
+            } else {
+                val side = 10.dp + (look?.sideMargin ?: 0.dp)
+                PaddingValues(start = side, end = side, top = 60.dp, bottom = 24.dp)
+            },
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
@@ -617,7 +634,13 @@ private fun ChapterText(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
+                        .background(
+                            when {
+                                !isCurrent -> Color.Transparent
+                                lookColors != null -> lookColors.second.copy(alpha = 0.08f)
+                                else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                            },
+                        )
                         .combinedClickable(
                             interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                             // Reading by oneself: a tap does nothing (no moving the reader by accident).
@@ -625,10 +648,18 @@ private fun ChapterText(
                             onClickLabel = if (follow) stringResource(R.string.read_from_here) else null,
                             onLongClickLabel = stringResource(R.string.paragraph_menu),
                             onLongClick = { onLongPress(text) },
-                        ) { if (follow) onReadFrom(index) }
+                        ) { onReadFrom(index) }
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                 ) {
-                    Text(
+                    if (look != null && lookColors != null) Text(
+                        // Reading by oneself: the whole text alike, as the user set it up.
+                        text,
+                        fontFamily = look.fontFamily,
+                        fontSize = look.fontSize.sp,
+                        lineHeight = (look.fontSize * look.lineSpacing).sp,
+                        textAlign = if (look.justify) TextAlign.Justify else TextAlign.Start,
+                        color = lookColors.second,
+                    ) else Text(
                         text,
                         fontFamily = ReadingFont,
                         fontSize = 17.sp,

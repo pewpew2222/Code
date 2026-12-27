@@ -108,6 +108,11 @@ class AppSettings(context: Context) {
         set(value) = prefs.edit().putBoolean("repair_letters", value).apply()
 
     /** Leave out sites' marks inside the story ("◆ Novelight ◆ (Only on Novelight)"). */
+    /** The reading mode's look, encoded (see ReadingLook). */
+    var readingLookText: String?
+        get() = prefs.getString("reading_look", null)
+        set(value) = prefs.edit().putString("reading_look", value).apply()
+
     var fixStutter: Boolean
         get() = prefs.getBoolean("fix_stutter", true)
         set(value) = prefs.edit().putBoolean("fix_stutter", value).apply()

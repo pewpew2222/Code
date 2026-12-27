@@ -367,4 +367,22 @@
     <string name="reading_mode">Läsläge: bara texten</string>
     <string name="reading_mode_exit">Lämna läsläget</string>
     <string name="previous_chapter">Föregående kapitel</string>
+    <string name="look_title">Läslägets utseende</string>
+    <string name="look_size">Teckenstorlek</string>
+    <string name="look_spacing">Radavstånd</string>
+    <string name="look_colors">Färger</string>
+    <string name="look_width">Radlängd</string>
+    <string name="look_width_full">Hela bredden</string>
+    <string name="look_width_wide">Lång</string>
+    <string name="look_width_medium">Mellan</string>
+    <string name="look_width_narrow">Kort</string>
+    <string name="look_font">Typsnitt</string>
+    <string name="look_font_literata">Literata</string>
+    <string name="look_font_serif">Serif</string>
+    <string name="look_font_sans">Sans</string>
+    <string name="look_font_mono">Mono</string>
+    <string name="look_align">Justering</string>
+    <string name="look_align_left">Vänster</string>
+    <string name="look_align_justify">Marginaljusterad</string>
+    <string name="look_reset">Återställ</string>
 </resources>
