@@ -56,6 +56,12 @@ class AuthorNotesTest {
             "2 : Agreed. Too many heroes were betrayed by their companions at the last moment.",
         )
         assertEquals(story + "It seems there’s a kind of compatibility even in relying on someone.", AuthorNotes.strip(bare))
+        // One note at the very end, with a no-break space after the colon (chapter 92).
+        val single = story + listOf("Far away, a golden light was walking towards the horizon.", "1:\u00A0That’s how you realize that your opinion was not needed.")
+        assertEquals(story + "Far away, a golden light was walking towards the horizon.", AuthorNotes.strip(single))
+        assertEquals(story + "Far away.", AuthorNotes.strip(story + listOf("Far away.", "\u200B1: That’s how.")))
+        // As on the real chapter 92: the note, then an empty "[1]:" line last.
+        assertEquals(story + "Far away.", AuthorNotes.strip(story + listOf("Far away.", "1: That’s how you realize it.", "[1]:")))
         // A lone "3: ..." inside the story stays.
         val lone = story + listOf("3: the number of times he had died.") + story
         assertEquals(lone, AuthorNotes.strip(lone))
